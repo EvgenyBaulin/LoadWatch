@@ -7,10 +7,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
 
-from loadwatch.api.deps import CurrentUser, ScenarioServiceDep, TemplateServiceDep
+from loadwatch.api.deps import (
+    CurrentUser,
+    ProfileServiceDep,
+    ScenarioServiceDep,
+    TemplateServiceDep,
+)
 from loadwatch.schemas.common import Page, PageParams
 from loadwatch.schemas.scenario import (
     DryRunOut,
+    EffectiveProfileOut,
+    EffectiveProfileRequest,
     ScenarioIn,
     ScenarioOut,
     ScenarioTemplateOut,
@@ -26,6 +33,18 @@ def list_scenario_templates(
 ) -> list[ScenarioTemplateOut]:
     """Готовые сценарии для любого сайта, уже подогнанные под лимиты сервера."""
     return service.list_templates()
+
+
+@router.post("/scenarios/effective-profile")
+def effective_profile(
+    data: EffectiveProfileRequest,
+    request: Request,
+    user: CurrentUser,
+    service: ProfileServiceDep,
+) -> EffectiveProfileOut:
+    """Профиль после лимитов сервера: редактор показывает его до сохранения."""
+    request.app.state.effective_profile_rate_limiter.hit(f"effective-profile:{user.id}")
+    return service.effective(data)
 
 
 @router.post("/sites/{site_id}/scenarios", status_code=status.HTTP_201_CREATED)

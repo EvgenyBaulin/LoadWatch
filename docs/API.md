@@ -72,6 +72,7 @@
 | GET / PUT / DELETE | `/scenarios/{id}` | Прочитать, заменить, удалить |
 | PUT | `/scenarios/{id}/secrets` | `{"secrets": {"NAME": "value" \| null}}` — только запись |
 | POST | `/scenarios/{id}/dry-run` | Один проход потока синхронно; результат по шагам |
+| POST | `/scenarios/effective-profile` | `{load_profile}` → `{effective_load_profile, clamped: [{field, requested, effective}]}`: профиль после лимитов сервера, ничего не сохраняется; до 60 запросов в минуту на пользователя |
 | GET | `/scenario-templates` | Готовые сценарии для любого сайта (см. ниже) |
 
 `GET /scenario-templates` отдаёт список `{id, needs_editing, scenario}`. `id` — стабильный машинный ключ (`quick_check`, `normal_day`, `gradual_growth`, `find_ceiling`, `login_flow`, `api_health`); названия и описания переводит клиент. `scenario` — готовое тело для `POST /sites/{id}/scenarios`, уже обрезанное лимитами сервера (`MAX_RPS`, `MAX_DURATION_SEC`). `needs_editing: true` — пути или тело запроса нужно поправить под свой сайт. Ничего не сохраняется, пока клиент сам не создаст сценарий.

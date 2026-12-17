@@ -13,6 +13,7 @@ import type {
   RunStatus,
   VerificationStatus,
 } from '@/api/types'
+import type { LoadFieldKey } from '@/utils/loadClamp'
 import { tk } from './index'
 
 export const ERROR_KEYS: Record<string, string> = {
@@ -205,18 +206,34 @@ export const EXTRACT_SOURCE_KEYS: Record<ExtractSource, string> = {
   regex: tk('editor.extract.sources.regex'),
 }
 
-/** Подписи полей профиля нагрузки и эффективного профиля. */
-export const PROFILE_FIELD_KEYS: Record<string, string> = {
-  type: tk('editor.profile.fields.type'),
-  rate: tk('editor.profile.fields.rate'),
-  duration_sec: tk('editor.profile.fields.duration_sec'),
-  start_rate: tk('editor.profile.fields.start_rate'),
-  end_rate: tk('editor.profile.fields.end_rate'),
-  ramp_sec: tk('editor.profile.fields.ramp_sec'),
-  hold_sec: tk('editor.profile.fields.hold_sec'),
-  step_rate: tk('editor.profile.fields.step_rate'),
-  step_duration_sec: tk('editor.profile.fields.step_duration_sec'),
-  max_steps: tk('editor.profile.fields.max_steps'),
-  max_error_rate: tk('editor.profile.fields.max_error_rate'),
-  max_p95_ms: tk('editor.profile.fields.max_p95_ms'),
+/** Подписи полей профиля нагрузки в таблице «Что выполнит сервер». */
+export const LOAD_FIELD_KEYS: Record<LoadFieldKey, string> = {
+  rate: tk('editor.effective.fields.rate'),
+  duration_sec: tk('editor.effective.fields.duration_sec'),
+  start_rate: tk('editor.effective.fields.start_rate'),
+  end_rate: tk('editor.effective.fields.end_rate'),
+  ramp_sec: tk('editor.effective.fields.ramp_sec'),
+  hold_sec: tk('editor.effective.fields.hold_sec'),
+  step_start_rate: tk('editor.effective.fields.step_start_rate'),
+  step_rate: tk('editor.effective.fields.step_rate'),
+  step_duration_sec: tk('editor.effective.fields.step_duration_sec'),
+  max_steps: tk('editor.effective.fields.max_steps'),
+  max_error_rate_pct: tk('editor.effective.fields.max_error_rate_pct'),
+  max_p95_ms: tk('editor.effective.fields.max_p95_ms'),
+}
+
+/** Фразы уведомления «Сервер выполнит меньше, чем вы указали»: что именно урезано. */
+export const LIMIT_PART_KEYS: Record<LoadFieldKey, string> = {
+  rate: tk('editor.limit.part.rate'),
+  duration_sec: tk('editor.limit.part.duration_sec'),
+  start_rate: tk('editor.limit.part.start_rate'),
+  end_rate: tk('editor.limit.part.end_rate'),
+  ramp_sec: tk('editor.limit.part.ramp_sec'),
+  hold_sec: tk('editor.limit.part.hold_sec'),
+  step_start_rate: tk('editor.limit.part.step_start_rate'),
+  step_rate: tk('editor.limit.part.step_rate'),
+  step_duration_sec: tk('editor.limit.part.step_duration_sec'),
+  max_steps: tk('editor.limit.part.max_steps'),
+  max_error_rate_pct: tk('editor.limit.part.max_error_rate_pct'),
+  max_p95_ms: tk('editor.limit.part.max_p95_ms'),
 }

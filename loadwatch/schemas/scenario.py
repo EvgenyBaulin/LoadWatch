@@ -71,6 +71,31 @@ class ScenarioIn(BaseModel):
         return self
 
 
+class EffectiveProfileRequest(BaseModel):
+    """Профиль нагрузки, который нужно пересчитать по лимитам сервера (ничего не сохраняется)."""
+
+    load_profile: LoadProfileIn
+
+
+class ClampedFieldOut(BaseModel):
+    """Поле, значение которого сервер уменьшил."""
+
+    field: str
+    requested: float
+    effective: float
+
+
+class EffectiveProfileOut(BaseModel):
+    """Профиль после обрезки лимитами и список изменённых полей."""
+
+    effective_load_profile: dict[str, Any] = Field(
+        description="Профиль в том же виде, что и ``effective_load_profile`` сценария"
+    )
+    clamped: list[ClampedFieldOut] = Field(
+        description="Только изменённые поля: что просили и что будет выполнено"
+    )
+
+
 class ScenarioTemplateOut(BaseModel):
     """Готовый сценарий: ``scenario`` принимается созданием сценария как есть."""
 

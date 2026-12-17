@@ -141,6 +141,9 @@ function scenarioDisabled(scenario: ScenarioOut): boolean {
   return !form.scenarioIds.includes(scenario.id) && (!!scenario.missing_secrets.length || form.scenarioIds.length >= SCENARIO_LIMIT)
 }
 
+// Достигнут предел числа сценариев в расписании: пояснение выделяется только тогда.
+const limitReached = computed(() => form.scenarioIds.length >= SCENARIO_LIMIT)
+
 function toggleScenario(id: string): void {
   const scenario = props.scenarios.find((s) => s.id === id)
   if (!scenario || scenarioDisabled(scenario)) return
@@ -150,7 +153,8 @@ function toggleScenario(id: string): void {
 }
 
 function loadText(scenario: ScenarioOut): string {
-  const summary = summarizeLoad(profileFromApi(scenario.load_profile), scenario.flow.length)
+  // Показываем то, что сервер выполнит на самом деле, а не запрошенные числа.
+  const summary = summarizeLoad(profileFromApi(scenario.effective_load_profile), scenario.flow.length)
   return summary ? load.cardLine(summary) : ''
 }
 const zone = computed(() => (isValidZone(form.timezone) ? form.timezone : 'UTC'))
@@ -317,7 +321,7 @@ async function save(): Promise<void> {
             <HelpHint compact :term="s.name" :text="t('hint.site.scheduleScenario')" />
           </div>
         </div>
-        <p id="schedule-selection-note" class="field-hint" aria-live="polite">{{ !form.scenarioIds.length ? t('schedule.chooseScenario') : t('schedule.scenarioLimit', { n: SCENARIO_LIMIT }) }}</p>
+        <p id="schedule-selection-note" class="field-hint" :class="{ 'text-warning': limitReached }" aria-live="polite">{{ !form.scenarioIds.length ? t('schedule.chooseScenario') : t('schedule.scenarioLimit', { n: SCENARIO_LIMIT }) }}</p>
         <span v-if="scenarioError" class="field-error">{{ scenarioError.text }}</span>
       </div>
 
@@ -447,7 +451,10 @@ async function save(): Promise<void> {
 .scenario-option { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: var(--space-2); border: 1px solid var(--control-border); border-radius: var(--radius); cursor: pointer; }
 .scenario-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .scenario-option:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-.scenario-option.unavailable { cursor: default; }
+/* Недоступная строка: приглушена (контраст текста не ниже 3:1), курсор «нельзя». */
+.scenario-option.unavailable { cursor: not-allowed; background: var(--surface-2); border-style: dashed; color: var(--text-muted); }
+.scenario-option.unavailable input { cursor: not-allowed; opacity: 0.55; }
+.scenario-option.unavailable .muted { color: var(--text-faint); }
 .scenario-description { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .order { color: var(--accent-text); font-weight: 600; }
 

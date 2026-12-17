@@ -18,6 +18,7 @@ from loadwatch.services.channel_service import ChannelService
 from loadwatch.services.dashboard_service import DashboardService
 from loadwatch.services.export_service import ExportService
 from loadwatch.services.hook_service import HookService
+from loadwatch.services.profile_service import ProfileService
 from loadwatch.services.run_queue_service import RunQueueService
 from loadwatch.services.scenario_service import ScenarioService
 from loadwatch.services.schedule_service import ScheduleService
@@ -90,6 +91,14 @@ def get_template_service(settings: SettingsDep) -> ScenarioTemplateService:
 
 
 TemplateServiceDep = Annotated[ScenarioTemplateService, Depends(get_template_service)]
+
+
+def get_profile_service(settings: SettingsDep) -> ProfileService:
+    """Сервис пересчёта профиля нагрузки по лимитам."""
+    return ProfileService(settings)
+
+
+ProfileServiceDep = Annotated[ProfileService, Depends(get_profile_service)]
 
 
 def get_run_queue_service(session: SessionDep, settings: SettingsDep) -> RunQueueService:

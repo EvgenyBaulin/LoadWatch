@@ -7,6 +7,8 @@ import { useI18n } from 'vue-i18n'
 import { scenarioTemplatesApi, scenariosApi } from '@/api/endpoints'
 import type { DryRunOut, LoadProfileType, ScenarioOut, ScenarioTemplate } from '@/api/types'
 import DryRunResult from '@/components/editor/DryRunResult.vue'
+import EffectiveProfile from '@/components/editor/EffectiveProfile.vue'
+import LoadLimitNotice from '@/components/editor/LoadLimitNotice.vue'
 import StepEditor from '@/components/editor/StepEditor.vue'
 import TemplatePicker from '@/components/editor/TemplatePicker.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
@@ -16,21 +18,24 @@ import LabelWithHint from '@/components/LabelWithHint.vue'
 import Panel from '@/components/Panel.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { useErrorText } from '@/composables/useErrorText'
-import { useFormat } from '@/composables/useFormat'
 import { useLoadText } from '@/composables/useLoadText'
-import { PROFILE_FIELD_KEYS, PROFILE_TYPE_KEYS } from '@/i18n/labels'
+import { PROFILE_TYPE_KEYS } from '@/i18n/labels'
 import { useCurrentSiteStore } from '@/stores/currentSite'
 import { useToastStore } from '@/stores/toasts'
+import { applyProfile, profileKey, profileLooksValid, profileRows, recommendedProfile } from '@/utils/loadClamp'
 import { summarizeLoad } from '@/utils/loadSummary'
 import {
   emptyScenario,
   jsonError,
   MAX_STEPS,
   newStep,
+  profileFromApi,
+  profileToApi,
   scenarioFromApi,
   scenarioFromTemplate,
   scenarioToApi,
   secretNamesOf,
+  type ProfileForm,
   type ScenarioForm,
 } from '@/utils/scenarioForm'
 
@@ -50,7 +55,6 @@ const TEMPLATE_SECRET = '{{ secret.API_KEY }}'
 const route = useRoute()
 const router = useRouter()
 const { t, te } = useI18n()
-const fmt = useFormat()
 const loadText = useLoadText()
 const toasts = useToastStore()
 const { errorText, fieldErrors } = useErrorText()
@@ -92,9 +96,103 @@ const chosenKey = ref<string | null>(null)
 // Состояние формы сразу после последнего выбора заготовки: по нему видно, правил ли пользователь форму.
 const templateBaseline = ref('')
 
-// Словами: сколько запросов уйдёт на сайт; пересчитывается при каждой правке формы.
-const loadSummary = computed(() => summarizeLoad(form.profile, form.steps.length))
+// ---- нагрузка: что просили и что выполнит сервер ----
+
+// Что просили и что выполнит сервер. Ответ приходит от сервера при каждой правке чисел
+// (с задержкой, в том числе для несохранённых сценариев); для открытого сценария он известен сразу.
+interface LoadAnswer {
+  /** Значения формы, к которым относится ответ. */
+  requested: ProfileForm
+  effective: ProfileForm
+}
+const answer = ref<LoadAnswer | null>(null)
+const LOAD_DEBOUNCE_MS = 400
+let loadTimer: number | undefined
+let loadSeq = 0
+
+// Устаревший ответ другой формы нагрузки не показываем; пока идёт запрос, прежний ответ остаётся.
+const shownAnswer = computed(() => (answer.value?.effective.type === form.profile.type ? answer.value : null))
+const effectiveProfile = computed(() => shownAnswer.value?.effective ?? form.profile)
+const requestedProfile = computed(() => shownAnswer.value?.requested ?? null)
+const effectiveRows = computed(() =>
+  shownAnswer.value ? profileRows(shownAnswer.value.requested, shownAnswer.value.effective) : [],
+)
+const hasClamp = computed(() => effectiveRows.value.some((row) => row.clamped))
+
+function refreshAnswer(): void {
+  window.clearTimeout(loadTimer)
+  const requested = { ...form.profile }
+  if (!profileLooksValid(requested)) {
+    loadSeq++
+    answer.value = null
+    return
+  }
+  const seq = ++loadSeq
+  loadTimer = window.setTimeout(async () => {
+    try {
+      const out = await scenariosApi.effectiveProfile(profileToApi(requested))
+      // Поздний ответ на уже изменённые числа игнорируется.
+      if (seq === loadSeq) answer.value = { requested, effective: profileFromApi(out.effective_load_profile) }
+    } catch {
+      if (seq === loadSeq) answer.value = null
+    }
+  }, LOAD_DEBOUNCE_MS)
+}
+
+watch(() => profileKey(form.profile), refreshAnswer, { immediate: true })
+onBeforeUnmount(() => window.clearTimeout(loadTimer))
+
+// Словами: сколько запросов уйдёт на сайт; всегда по тому, что выполнит сервер.
+const loadSummary = computed(() => summarizeLoad(effectiveProfile.value, form.steps.length))
 const summaryText = computed(() => (loadSummary.value ? loadText.sentences(loadSummary.value).join(' ') : ''))
+const requestedSummary = computed(() => (requestedProfile.value ? summarizeLoad(requestedProfile.value, form.steps.length) : null))
+const limitText = computed(() =>
+  hasClamp.value ? loadText.clampNotice(effectiveRows.value, requestedSummary.value, loadSummary.value, form.steps.length) : '',
+)
+
+// Готовые сценарии сервера: из них берутся рекомендованные значения (уже в пределах лимитов).
+const recommendTemplates = ref<ScenarioTemplate[] | null>(null)
+const recommendFailed = ref(false)
+const recommended = computed(() => recommendedProfile(form.profile, form.steps.length, recommendTemplates.value))
+const recommendBlockedReason = computed(() => {
+  if (recommended.value) return ''
+  return recommendFailed.value ? t('editor.limit.recommendFailed') : t('editor.limit.recommendLoading')
+})
+
+// Подтверждение действия остаётся, пока значения не правили: по отпечатку профиля.
+const loadNote = ref<{ text: string; key: string } | null>(null)
+const loadNoteEl = ref<HTMLElement | null>(null)
+const visibleNote = computed(() => (loadNote.value?.key === profileKey(form.profile) ? loadNote.value.text : ''))
+
+async function announceLoad(message: string): Promise<void> {
+  loadNote.value = { text: message, key: profileKey(form.profile) }
+  await nextTick()
+  loadNoteEl.value?.focus({ preventScroll: false })
+}
+
+// После «Хорошо» и «Рекомендовано» значения уже в пределах лимитов: ответ ставим сразу,
+// чтобы уведомление не мигало до ответа сервера.
+function settle(): void {
+  window.clearTimeout(loadTimer)
+  loadSeq++
+  const now = { ...form.profile }
+  answer.value = { requested: now, effective: now }
+}
+
+function acceptLimits(): void {
+  const target = answer.value?.effective
+  if (!target) return
+  applyProfile(form.profile, target)
+  settle()
+  void announceLoad(t('editor.limit.accepted'))
+}
+
+function useRecommended(): void {
+  if (!recommended.value) return
+  applyProfile(form.profile, recommended.value)
+  settle()
+  void announceLoad(t('editor.limit.recommended'))
+}
 
 const templateNote = computed(() => {
   const tpl = chosenTemplate.value
@@ -114,7 +212,16 @@ function applyScenario(s: ScenarioOut): void {
   Object.assign(form, scenarioFromApi(s))
   secrets.value = s.secrets.map((sec) => ({ name: sec.name, value: '', stored: true, remove: false }))
   snapshot.value = serialize()
+  // Ответ сервера о нагрузке пришёл вместе со сценарием: ждать отдельного запроса не нужно.
+  answer.value = { requested: profileFromApi(s.load_profile), effective: profileFromApi(s.effective_load_profile) }
 }
+
+onMounted(() => {
+  scenarioTemplatesApi
+    .list()
+    .then((list) => (recommendTemplates.value = list))
+    .catch(() => (recommendFailed.value = true))
+})
 
 onMounted(async () => {
   if (!scenarioId.value) {
@@ -317,21 +424,6 @@ async function remove(): Promise<void> {
   }
 }
 
-// ---- эффективный профиль ----
-
-const effective = computed(() => {
-  if (!saved.value) return []
-  const configured = saved.value.load_profile
-  return Object.entries(saved.value.effective_load_profile)
-    .filter(([key, value]) => key !== 'type' && value !== null && value !== undefined)
-    .map(([key, value]) => ({
-      key,
-      label: PROFILE_FIELD_KEYS[key] ? t(PROFILE_FIELD_KEYS[key] ?? '') : key,
-      value: typeof value === 'number' ? fmt.num(value) : String(value),
-      clamped: configured[key] !== undefined && configured[key] !== value,
-    }))
-})
-
 function profileErr(field: string): string | undefined {
   const e = errors.value[`load_profile.${field}`]
   return e ? e.text : undefined
@@ -473,25 +565,22 @@ function profileErr(field: string): string | undefined {
               <span v-if="profileErr('max_p95_ms')" class="field-error">{{ profileErr('max_p95_ms') }}</span>
             </div>
           </div>
+          <LoadLimitNotice v-if="hasClamp && limitText" :text="limitText" :recommend-blocked-reason="recommendBlockedReason" @accept="acceptLimits" @recommend="useRecommended" />
+          <div v-else class="row recommend-row">
+            <button type="button" class="btn btn-sm" :disabled="Boolean(recommendBlockedReason)" :aria-describedby="recommendBlockedReason ? 'recommend-reason' : undefined" @click="useRecommended">
+              {{ t('editor.limit.recommend') }}
+            </button>
+            <HelpHint compact :term="t('editor.limit.recommend')" :text="t('hint.editor.recommend')" />
+            <span v-if="recommendBlockedReason" id="recommend-reason" class="field-hint">{{ recommendBlockedReason }}</span>
+          </div>
+          <p v-if="visibleNote" ref="loadNoteEl" class="callout callout-success small" role="status" tabindex="-1">{{ visibleNote }}</p>
           <div v-if="summaryText" class="load-summary stack-sm">
             <p class="summary-line">{{ summaryText }}</p>
             <p v-if="loadSummary?.heavy" class="callout callout-warning small">
               <Icon name="warning" :size="14" />{{ t('editor.summary.heavy') }}
             </p>
           </div>
-          <div v-if="effective.length" class="effective">
-            <p class="field-label">{{ t('editor.profile.effective') }} <HelpHint compact :term="t('editor.profile.effective')" :text="t('hint.editor.effective')" /></p>
-            <p class="field-hint">{{ t('editor.profile.effectiveHint') }}</p>
-            <dl class="dl">
-              <template v-for="row in effective" :key="row.key">
-                <dt>{{ row.label }}</dt>
-                <dd class="num" :class="{ 'text-warning': row.clamped }">
-                  {{ row.value }}
-                  <span v-if="row.clamped" class="badge badge-warning">{{ t('editor.profile.clamped') }}</span>
-                </dd>
-              </template>
-            </dl>
-          </div>
+          <EffectiveProfile v-if="effectiveRows.length" :rows="effectiveRows" :pass-length="form.steps.length" />
         </div>
       </Panel>
 
@@ -655,9 +744,8 @@ function profileErr(field: string): string | undefined {
   border-radius: var(--radius);
 }
 
-.effective {
-  border-top: 1px solid var(--border);
-  padding-top: var(--space-2);
+.recommend-row {
+  gap: var(--space-1);
 }
 
 .secret-row {

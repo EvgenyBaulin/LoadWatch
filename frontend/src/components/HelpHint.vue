@@ -39,6 +39,8 @@ const pos = reactive({ top: 0, left: 0, width: 280, maxHeight: 600 })
 
 const MARGIN = 8
 const GAP = 6
+// Выше этого поле считается слишком большим, чтобы обходить его целиком.
+const MAX_AVOID_HEIGHT = 260
 const MAX_WIDTH = 320
 const OPEN_DELAY = 150
 const CLOSE_DELAY = 200
@@ -52,21 +54,50 @@ function clearTimers(): void {
   window.clearTimeout(closeTimer)
 }
 
+// Область, которую подсказка не должна закрывать: поле целиком (подпись, ввод, варианты)
+// или, если поле слишком высокое, строка, в которой стоит «?».
+function describedRect(trigger: HTMLElement): DOMRect {
+  const own = trigger.getBoundingClientRect()
+  const field = trigger.closest<HTMLElement>('.field, fieldset')
+  const candidate = field ?? trigger.parentElement
+  const rect = candidate?.getBoundingClientRect()
+  if (!rect || rect.height > MAX_AVOID_HEIGHT || rect.width < own.width) return own
+  return rect
+}
+
 // Подсказка фиксирована относительно окна: её не обрезают контейнеры с overflow.
-// Ширина не больше 320px и не больше экрана; слева и справа сдвигается внутрь окна,
-// снизу переворачивается над кнопкой, если не помещается.
+// Порядок мест: под описываемым элементом, над ним, справа, слева; берётся первое,
+// где она целиком помещается в окно. Если нигде, остаётся прежнее поведение: под «?»
+// или над ним, сдвинутая внутрь окна.
 function place(): void {
   const trigger = button.value
   if (!trigger) return
   const rect = trigger.getBoundingClientRect()
+  const avoid = describedRect(trigger)
   const width = Math.min(MAX_WIDTH, window.innerWidth - MARGIN * 2)
   pos.width = width
-  pos.left = Math.min(Math.max(MARGIN, rect.left), window.innerWidth - width - MARGIN)
   const rail = document.querySelector<HTMLElement>('.sidenav')
   const railRect = rail?.getBoundingClientRect()
   const bottom = rail && getComputedStyle(rail).position === 'fixed' && railRect ? railRect.top : window.innerHeight
   pos.maxHeight = Math.max(0, bottom - MARGIN * 2)
   const height = Math.min(popover.value?.offsetHeight ?? 0, pos.maxHeight)
+  const maxLeft = window.innerWidth - width - MARGIN
+  const startLeft = Math.min(Math.max(MARGIN, rect.left), maxLeft)
+  const spots = [
+    { top: avoid.bottom + GAP, left: startLeft },
+    { top: avoid.top - GAP - height, left: startLeft },
+    { top: rect.top, left: avoid.right + GAP },
+    { top: rect.top, left: avoid.left - GAP - width },
+  ]
+  const fits = (spot: { top: number; left: number }): boolean =>
+    spot.top >= MARGIN && spot.top + height <= bottom - MARGIN && spot.left >= MARGIN && spot.left <= maxLeft
+  const chosen = spots.find(fits)
+  if (chosen) {
+    pos.top = chosen.top
+    pos.left = chosen.left
+    return
+  }
+  pos.left = startLeft
   let top = rect.bottom + GAP
   if (top + height > bottom - MARGIN && rect.top - height - GAP > MARGIN) {
     top = rect.top - height - GAP

@@ -56,7 +56,11 @@
     "perSecond": "request per second | requests per second",
     "seconds": "{n} second | {n} seconds",
     "steps": "{n} load step | {n} load steps",
-    "ofRequests": "of {n} request | of {n} requests"
+    "ofRequests": "of {n} request | of {n} requests",
+    "passesPerSecond": "{n} flow pass per second | {n} flow passes per second",
+    "percent": "{n}%",
+    "ms": "{n} ms",
+    "upToSteps": "{n} load step | {n} load steps"
   },
   "language": {
     "switch": "Interface language",
@@ -613,20 +617,16 @@
         "type": "Choose a shape",
         "rate": "Iterations per second",
         "duration_sec": "Duration, s",
-        "start_rate": "Start rate, it/s",
-        "end_rate": "End rate, it/s",
+        "start_rate": "Passes per second at the start",
+        "end_rate": "Passes per second at the end",
         "ramp_sec": "Ramp duration, s",
         "hold_sec": "Hold, s",
-        "step_rate": "Step increment, it/s",
+        "step_rate": "Increase on each step, passes per second",
         "step_duration_sec": "Step duration, s",
         "max_steps": "Max steps",
-        "max_error_rate": "Max error rate",
         "max_error_rate_pct": "Max errors per step, %",
         "max_p95_ms": "Max p95 per step, ms"
-      },
-      "effective": "Effective profile",
-      "effectiveHint": "What will actually run after applying the server limits.",
-      "clamped": "limited"
+      }
     },
     "flow": {
       "title": "Request flow",
@@ -741,6 +741,51 @@
       "extract": "Step {n}: check the extraction rules: a variable name and an expression are needed.",
       "think_ms": "Step {n}: the pause is a number from 0 to 60,000 ms.",
       "unknown": "Step {n}: check the field “{field}”."
+    },
+    "effective": {
+      "title": "What the server will run",
+      "details": "Details by field",
+      "instead": "{now} instead of {was}",
+      "clamped": "limited by the server",
+      "fields": {
+        "rate": "Rate",
+        "duration_sec": "Duration",
+        "start_rate": "Rate at the start",
+        "end_rate": "Rate at the end",
+        "ramp_sec": "Ramp time",
+        "hold_sec": "Hold",
+        "step_start_rate": "Rate at the start",
+        "step_rate": "Increase on each step",
+        "step_duration_sec": "Step duration",
+        "max_steps": "Steps at most",
+        "max_error_rate_pct": "Stop if errors exceed",
+        "max_p95_ms": "Stop if p95 exceeds"
+      }
+    },
+    "limit": {
+      "title": "The server will run less than you asked for: {parts}.",
+      "hintTerm": "Why the server limits the load",
+      "accept": "OK",
+      "recommend": "Recommended",
+      "accepted": "Values updated: the test will now run as written.",
+      "recommended": "Recommended values set. You can change them.",
+      "recommendLoading": "Recommended values are still loading.",
+      "recommendFailed": "Could not load the recommended values. Reload the page.",
+      "peak": "(up to {now} instead of {was})",
+      "part": {
+        "rate": "rate {now} instead of {was}",
+        "duration_sec": "duration {now} instead of {was}",
+        "start_rate": "starting rate {now} instead of {was}",
+        "end_rate": "final rate {now} instead of {was}",
+        "ramp_sec": "ramp time {now} instead of {was}",
+        "hold_sec": "hold {now} instead of {was}",
+        "step_start_rate": "first step rate {now} instead of {was}",
+        "step_rate": "increase per step {now} instead of {was}",
+        "step_duration_sec": "step duration {now} instead of {was}",
+        "max_steps": "{now} instead of {was}",
+        "max_error_rate_pct": "error limit {now} instead of {was}",
+        "max_p95_ms": "p95 limit {now} instead of {was}"
+      }
     }
   },
   "dryRun": {
@@ -1104,7 +1149,9 @@
       "extractExpr": "Enter where to find the value. A JSON path locates a field in JSON, data written as fields and values: data.token means the token field inside data. For a header, an information line in the response, enter its name, such as X-Request-Id. Check the result with a dry run.",
       "pairName": "Enter the name of a header, an information line in a request, or a form field. For example, Accept states the response format you want, while email names an email field. Use the name your site accepts.",
       "pairValue": "Enter a value for a header or form field. For example, application/json in Accept asks for JSON, data written as fields and values; for email, enter an email address. Insert passwords from a secret, a password or key stored separately.",
-      "effective": "The load the server can generate within its limits. For example, a requested 200 requests per second may be reduced to 150. If a limit is shown, lower the load in the form."
+      "effective": "This is what the server will actually run after applying its limits. A flow pass is one trip through all the steps of the flow: with three steps, one pass sends three requests. If something is limited, the row shows “6 instead of 10”.",
+      "limit": "The server limits the load so it does not overload your site or LoadWatch itself. The limits are set by the owner of this LoadWatch installation and cannot be raised from this page.",
+      "recommend": "Sets cautious values for the chosen load shape and the number of steps in the flow; they fit the server limits. You can change them afterwards. Nothing is saved until you press Save."
     },
     "sites": {
       "url": "The address of your site's home page, for example https://example.com. You can only test your own sites: the next step is to confirm that the site is yours.",

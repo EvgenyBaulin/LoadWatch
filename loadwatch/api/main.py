@@ -73,6 +73,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.dry_run_rate_limiter = SlidingWindowRateLimiter(
         settings.dry_run_rate_limit_per_minute
     )
+    # Пересчёт профиля дешёвый, но вызывается при вводе чисел: 60 запросов в минуту на человека.
+    app.state.effective_profile_rate_limiter = SlidingWindowRateLimiter(60)
     # Подменяются в тестах: сеть и DNS в тестах не используются.
     app.state.verifiers = default_registry(settings)
     app.state.resolver = system_resolver

@@ -9,6 +9,8 @@ import type {
   ChannelOut,
   ChannelTestOut,
   DryRunOut,
+  EffectiveProfileOut,
+  LoadProfile,
   Locale,
   Page,
   PreferencesUpdate,
@@ -83,6 +85,9 @@ export const scenariosApi = {
   updateSecrets: (id: string, secrets: Record<string, string | null>) =>
     http.put<ScenarioOut>(`/scenarios/${id}/secrets`, { secrets }),
   dryRun: (id: string) => http.post<DryRunOut>(`/scenarios/${id}/dry-run`),
+  /** Профиль после лимитов сервера; ничего не сохраняется. */
+  effectiveProfile: (loadProfile: LoadProfile) =>
+    http.post<EffectiveProfileOut>('/scenarios/effective-profile', { load_profile: loadProfile }),
 }
 
 export interface RunFilters {

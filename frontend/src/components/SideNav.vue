@@ -330,8 +330,10 @@ a.item:hover {
 
   .sidenav li.notifications { order: 5; }
 
+  /* Ширина пункта — по подписи плюс равная доля свободного места: все подписи одного размера
+     и с зазором не меньше 4px с каждой стороны, даже «Уведомления» на экране 320px. */
   .sidenav li {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 0;
     display: flex;
   }
@@ -343,7 +345,7 @@ a.item:hover {
     flex-direction: column;
     justify-content: center;
     gap: 2px;
-    padding: 4px 2px;
+    padding: 4px;
     border-left: none;
     border-top: 2px solid transparent;
   }
@@ -357,12 +359,6 @@ a.item:hover {
     font-size: 11px;
     line-height: 1.2;
     text-align: center;
-  }
-
-  /* Полное название помещается в пункт шириной 64px на экране 320px. */
-  .notifications .label {
-    font-size: 10px;
-    letter-spacing: -0.04em;
   }
 
   /* Пояснение к неактивным пунктам остаётся для чтения с экрана, но не занимает места. */

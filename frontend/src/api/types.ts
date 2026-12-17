@@ -92,6 +92,17 @@ export interface StepProfile {
 }
 
 export type LoadProfile = ConstantProfile | RampUpProfile | StepProfile
+export interface ClampedField {
+  field: string
+  requested: number
+  effective: number
+}
+
+export interface EffectiveProfileOut {
+  effective_load_profile: Record<string, unknown>
+  clamped: ClampedField[]
+}
+
 export type LoadProfileType = LoadProfile['type']
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD'
