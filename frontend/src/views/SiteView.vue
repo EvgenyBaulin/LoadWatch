@@ -19,7 +19,7 @@ import SchedulePanel from '@/components/site/SchedulePanel.vue'
 import TriggerTokenPanel from '@/components/site/TriggerTokenPanel.vue'
 import VerificationPanel from '@/components/site/VerificationPanel.vue'
 import { useResource } from '@/composables/useResource'
-import { usePreferencesStore } from '@/stores/preferences'
+import { useCurrentSiteStore } from '@/stores/currentSite'
 import { useToastStore } from '@/stores/toasts'
 
 type Block = 'verify' | 'scenarios' | 'run' | 'schedule'
@@ -28,7 +28,7 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const toasts = useToastStore()
-const prefs = usePreferencesStore()
+const currentSite = useCurrentSiteStore()
 const siteId = String(route.params.siteId)
 
 const site = useResource(() => sitesApi.get(siteId))
@@ -122,7 +122,7 @@ async function removeSite(): Promise<void> {
   deleteError.value = null
   try {
     await sitesApi.remove(siteId)
-    if (prefs.lastSiteId === siteId) prefs.forgetSite()
+    if (currentSite.siteId === siteId) currentSite.forget()
     toasts.success(t('site.deleted'))
     await router.push('/sites')
   } catch (err) {
@@ -184,10 +184,10 @@ async function removeSite(): Promise<void> {
             :load-error="scenarios.error.value"
             @reload="scenarios.reload(true)"
           />
-          <Panel v-else-if="block === 'run' && !verified" id="run-now" class="span-12" :title="t('runNow.title')">
+          <Panel v-else-if="block === 'run' && !verified" id="run-now" class="span-12" :title="t('runNow.title')" :hint="t('hint.site.runNow')">
             <p class="muted small locked">{{ t('site.afterVerify') }}</p>
           </Panel>
-          <Panel v-else-if="block === 'schedule' && !verified" id="schedule" class="span-12" :title="t('schedule.title')">
+          <Panel v-else-if="block === 'schedule' && !verified" id="schedule" class="span-12" :title="t('schedule.title')" :hint="t('hint.site.scheduleBlocked')">
             <p class="muted small locked">{{ t('site.afterVerify') }}</p>
           </Panel>
           <RunNowPanel v-else-if="block === 'run'" class="span-12" :site="site.data.value" :scenarios="scenarioList" @add-template="scenariosPanel?.openTemplates()" />
@@ -207,7 +207,7 @@ async function removeSite(): Promise<void> {
           <TriggerTokenPanel :site-id="siteId" />
         </details>
 
-        <Panel :title="t('site.dangerTitle')" class="span-12">
+        <Panel :title="t('site.dangerTitle')" :hint="t('hint.site.danger')" class="span-12">
           <div class="row-between">
             <p class="small muted">{{ t('site.deleteText') }}</p>
             <button type="button" class="btn btn-danger" :disabled="deleting" @click="removeSite">

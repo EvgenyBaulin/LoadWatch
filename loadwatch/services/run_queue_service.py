@@ -11,7 +11,6 @@ import math
 import uuid
 from datetime import timedelta
 
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from loadwatch.config import Settings
@@ -55,7 +54,14 @@ class RunQueueService:
     ) -> TestRun:
         """Ставит запуск в очередь после всех проверок (общая часть для API и хуков)."""
         # Блокировка строки сайта: два параллельных запроса не поставят два запуска.
-        self._sites.lock(site.id)
+        locked_site = self._sites.lock(site.id)
+        if locked_site is None:
+            raise NotFoundError()
+        site = locked_site
+        current = self._scenarios.get(scenario.id)
+        if current is None or current.site_id != site.id:
+            raise NotFoundError("Scenario not found")
+        scenario = current
         if not site.is_verified:
             raise SiteNotVerifiedError()
         if self._runs.has_active(site.id):
@@ -68,20 +74,16 @@ class RunQueueService:
         secret_names = {row.name for row in self._scenarios.secrets(scenario.id)}
         if parse_flow(scenario.flow).secret_names() - secret_names:
             raise MissingSecretsError()
-        try:
-            run = self._runs.add(
-                TestRun(
-                    site_id=site.id,
-                    scenario_id=scenario.id,
-                    source=source.value,
-                    label=label,
-                    queued_at=now,
-                )
+        run = self._runs.add(
+            TestRun(
+                site_id=site.id,
+                scenario_id=scenario.id,
+                source=source.value,
+                label=label,
+                queued_at=now,
             )
-            self._session.commit()
-        except IntegrityError as exc:  # уникальный индекс «один активный запуск на сайт»
-            self._session.rollback()
-            raise RunInProgressError() from exc
+        )
+        self._session.commit()
         logger.info("Run %s queued for site %s (%s)", run.id, site.id, source.value)
         return run
 

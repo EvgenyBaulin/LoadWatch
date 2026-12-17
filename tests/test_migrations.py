@@ -71,7 +71,7 @@ def test_every_revision_loads_without_migration_context(migrated_database: str) 
     revisions = list(script.walk_revisions())
 
     assert revisions
-    assert script.get_heads() == ["0010"]
+    assert script.get_heads() == ["0011"]
 
 
 def test_telegram_links_migration_up_and_down(migrated_database: str) -> None:
@@ -88,4 +88,89 @@ def test_telegram_links_migration_up_and_down(migrated_database: str) -> None:
         assert {"code_hash", "chat_id", "chat_title", "chat_type", "linked_at"} <= columns
     finally:
         command.upgrade(config, "head")
+        engine.dispose()
+
+
+def test_schedule_sequence_migration_preserves_data(migrated_database: str) -> None:
+    """Старый сценарий переносится, откат оставляет первый из нового списка."""
+    import uuid
+
+    config = alembic_config(migrated_database)
+    engine = create_engine(migrated_database)
+    user, site, first, second, schedule = [uuid.uuid4() for _ in range(5)]
+    try:
+        command.downgrade(config, "0010")
+        from loadwatch.models import Scenario
+
+        with Session(engine) as session:
+            session.add(User(id=user, email="seq@example.com", password_hash="x"))
+            session.flush()
+            session.add(Site(id=site, owner_id=user, name="s", url="https://seq.example"))
+            session.flush()
+            for scenario in [first, second]:
+                session.add(
+                    Scenario(id=scenario, site_id=site, name=str(scenario), load_profile={})
+                )
+            session.commit()
+        with engine.begin() as db:
+            db.execute(
+                text(
+                    "INSERT INTO schedules (id, site_id, scenario_id, cron, timezone, enabled, created_at, updated_at) VALUES (:id, :site, :scenario, '0 3 * * *', 'UTC', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                ),
+                {"id": schedule, "site": site, "scenario": first},
+            )
+        command.upgrade(config, "head")
+        columns = {column["name"]: column for column in inspect(engine).get_columns("schedules")}
+        assert columns["scenario_id"]["nullable"] is True
+        assert "ix_schedules_scenario_id" in {
+            index["name"] for index in inspect(engine).get_indexes("schedules")
+        }
+        legacy_fk = next(
+            fk
+            for fk in inspect(engine).get_foreign_keys("schedules")
+            if fk["constrained_columns"] == ["scenario_id"]
+        )
+        assert legacy_fk["options"]["ondelete"] == "SET NULL"
+        with engine.begin() as db:
+            assert (
+                db.scalar(
+                    text("SELECT scenario_id FROM schedules WHERE id = :id"), {"id": schedule}
+                )
+                == first
+            )
+            assert db.execute(
+                text(
+                    "SELECT scenario_id, position FROM schedule_scenarios WHERE schedule_id = :id"
+                ),
+                {"id": schedule},
+            ).one() == (first, 0)
+            db.execute(
+                text("UPDATE schedule_scenarios SET position = 1 WHERE schedule_id = :id"),
+                {"id": schedule},
+            )
+            db.execute(
+                text("INSERT INTO schedule_scenarios VALUES (:id, :scenario, 0)"),
+                {"id": schedule, "scenario": second},
+            )
+        command.downgrade(config, "0010")
+        with engine.connect() as db:
+            assert (
+                db.scalar(
+                    text("SELECT scenario_id FROM schedules WHERE id = :id"), {"id": schedule}
+                )
+                == second
+            )
+        command.upgrade(config, "head")
+        with engine.connect() as db:
+            assert (
+                db.scalar(
+                    text("SELECT scenario_id FROM schedule_scenarios WHERE schedule_id = :id"),
+                    {"id": schedule},
+                )
+                == second
+            )
+    finally:
+        command.upgrade(config, "head")
+        with engine.begin() as db:
+            db.execute(text("DELETE FROM users WHERE id = :id"), {"id": user})
         engine.dispose()

@@ -23,7 +23,12 @@ class ScenarioRepository:
             select(Scenario)
             .join(Site, Site.id == Scenario.site_id)
             .where(Scenario.id == scenario_id, Site.owner_id == owner_id)
+            .execution_options(populate_existing=True)
         )
+
+    def get(self, scenario_id: uuid.UUID) -> Scenario | None:
+        """Актуальное содержимое сценария для постановки в очередь."""
+        return self._session.get(Scenario, scenario_id, populate_existing=True)
 
     def get_by_name(self, site_id: uuid.UUID, name: str) -> Scenario | None:
         """Сценарий сайта с таким названием."""

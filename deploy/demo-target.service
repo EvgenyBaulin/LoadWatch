@@ -41,3 +41,6 @@ RestrictNamespaces=yes
 LockPersonality=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

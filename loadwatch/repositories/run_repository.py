@@ -5,13 +5,13 @@ from __future__ import annotations
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Final
 
 from sqlalchemy import Select, func, or_, select, text
 from sqlalchemy.orm import Session
 
-from loadwatch.models import RunMetrics, RunStatus, Site, TestRun
+from loadwatch.models import RunMetrics, RunSource, RunStatus, Site, TestRun
 
 ACTIVE_STATUSES: Final = (RunStatus.QUEUED.value, RunStatus.RUNNING.value)
 # Ключ advisory-блокировки PostgreSQL для выбора следующего запуска из очереди.
@@ -56,13 +56,17 @@ class RunRepository:
         self._session.flush()
         return run
 
-    def has_active(self, site_id: uuid.UUID) -> bool:
+    def has_active(self, site_id: uuid.UUID, *, scheduled_only: bool = False) -> bool:
         """Есть ли у сайта запуск в очереди или в работе."""
         return bool(
             self._session.scalar(
                 select(func.count())
                 .select_from(TestRun)
-                .where(TestRun.site_id == site_id, TestRun.status.in_(ACTIVE_STATUSES))
+                .where(
+                    TestRun.site_id == site_id,
+                    TestRun.status.in_(ACTIVE_STATUSES),
+                    *([TestRun.source == RunSource.SCHEDULE.value] if scheduled_only else []),
+                )
             )
         )
 
@@ -96,12 +100,14 @@ class RunRepository:
         rows = self._session.scalars(select(RunMetrics).where(RunMetrics.run_id.in_(run_ids)))
         return {row.run_id: row for row in rows}
 
-    def claim_next(self, *, max_running: int, now: datetime) -> TestRun | None:
+    def claim_next(
+        self, *, max_running: int, now: datetime, site_cooldown_sec: int
+    ) -> TestRun | None:
         """Забирает самый старый запуск из очереди и переводит его в ``running``.
 
         Advisory-блокировка делает проверку «сколько уже идёт» и захват атомарными
         для всех runner; ``SKIP LOCKED`` не даёт двум процессам взять один запуск.
-        Сайт, у которого уже идёт тест, пропускается.
+        Сайты с идущим тестом или незавершённой паузой пропускаются.
         """
         self._session.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": CLAIM_LOCK_KEY})
         running = self._session.scalar(
@@ -112,10 +118,18 @@ class RunRepository:
         if (running or 0) >= max_running:
             return None
         busy_sites = select(TestRun.site_id).where(TestRun.status == RunStatus.RUNNING.value)
+        cooling_sites = select(TestRun.site_id).where(
+            TestRun.started_at.is_not(None),
+            TestRun.finished_at > now - timedelta(seconds=site_cooldown_sec),
+        )
         run = self._session.scalar(
             select(TestRun)
-            .where(TestRun.status == RunStatus.QUEUED.value, TestRun.site_id.not_in(busy_sites))
-            .order_by(TestRun.queued_at, TestRun.id)
+            .where(
+                TestRun.status == RunStatus.QUEUED.value,
+                TestRun.site_id.not_in(busy_sites),
+                TestRun.site_id.not_in(cooling_sites),
+            )
+            .order_by(TestRun.queued_at, TestRun.schedule_position, TestRun.id)
             .limit(1)
             .with_for_update(skip_locked=True)
         )

@@ -33,7 +33,7 @@ def main() -> int:
         f"окружение: {settings.environment.value}"
     )
     optional = {
-        "SECRETS_ENCRYPTION_KEY (секреты сценариев, с фазы 4)": settings.secrets_encryption_key,
+        "SECRETS_ENCRYPTION_KEY (секреты сценариев)": settings.secrets_encryption_key,
         "TELEGRAM_BOT_TOKEN (уведомления в Telegram)": settings.telegram_bot_token,
         "SMTP_HOST + SMTP_PASSWORD (уведомления на почту)": settings.smtp_host
         and settings.smtp_password,

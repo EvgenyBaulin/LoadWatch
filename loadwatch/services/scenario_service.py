@@ -22,6 +22,7 @@ from loadwatch.errors import (
 from loadwatch.flow import FlowExecutor, StepResult, parse_flow
 from loadwatch.models import Scenario, ScenarioSecret, Site, User
 from loadwatch.repositories.scenario_repository import ScenarioRepository
+from loadwatch.repositories.schedule_repository import ScheduleRepository
 from loadwatch.repositories.site_repository import SiteRepository
 from loadwatch.runner.http import PinnedRequester, new_load_client
 from loadwatch.runner.profiles import ProfileLimits, profile_from_dict
@@ -118,7 +119,12 @@ class ScenarioService:
 
     def delete(self, owner: User, scenario_id: uuid.UUID) -> None:
         """Удаляет сценарий; история его запусков остаётся."""
-        self._scenarios.delete(self.get(owner, scenario_id))
+        scenario = self.get(owner, scenario_id)
+        self._sites.lock(scenario.site_id)
+        scenario = self.get(owner, scenario_id)
+        ScheduleRepository(self._session).remove_scenario(scenario.site_id, scenario.id)
+        self._session.flush()
+        self._scenarios.delete(scenario)
         self._session.commit()
 
     def set_secrets(self, owner: User, scenario_id: uuid.UUID, data: SecretsUpdate) -> ScenarioOut:

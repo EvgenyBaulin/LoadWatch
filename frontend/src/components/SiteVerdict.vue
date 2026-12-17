@@ -10,6 +10,7 @@ import { useFormat } from '@/composables/useFormat'
 import { deriveVerdict, type HealthLevel, type SiteHealth } from '@/utils/siteHealth'
 import Icon, { type IconName } from './Icon.vue'
 import Skeleton from './Skeleton.vue'
+import HelpHint from './HelpHint.vue'
 
 type Tone = HealthLevel
 
@@ -150,7 +151,7 @@ const ICONS: Record<Tone, IconName> = { ok: 'check', warn: 'warning', bad: 'warn
     <template v-else>
       <Icon class="verdict-icon" :name="ICONS[verdict.tone]" :size="22" />
       <div class="verdict-body">
-        <p class="verdict-text" role="status">{{ verdict.text }}</p>
+        <p class="verdict-text" role="status">{{ verdict.text }} <HelpHint :term="t('verdict.label')" :text="t('hint.dashboard.verdict')" /></p>
         <p v-if="verdict.sub" class="verdict-sub">{{ verdict.sub }}</p>
       </div>
       <RouterLink v-if="verdict.action" :to="verdict.action.to" class="btn" :class="actionClass">

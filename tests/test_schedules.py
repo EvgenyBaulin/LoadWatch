@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 from sqlalchemy import create_engine
@@ -9,9 +10,15 @@ from sqlalchemy.orm import Session
 
 from loadwatch.config import Settings
 from loadwatch.db import utcnow
-from loadwatch.errors import InvalidScheduleError
+from loadwatch.errors import InvalidScheduleError, ScheduleBatchTooLongError
 from loadwatch.models import RunStatus, Scenario, Schedule, Site, TestRun, User
-from loadwatch.services.schedule_service import ScheduleService, next_runs, validate_schedule
+from loadwatch.repositories.run_repository import RunRepository
+from loadwatch.services.schedule_service import (
+    ScheduleService,
+    next_runs,
+    preset_interval_sec,
+    validate_schedule,
+)
 
 
 def utc(year: int, month: int, day: int, hour: int = 0, minute: int = 0) -> datetime:
@@ -58,6 +65,56 @@ def test_invalid_schedules(cron: str, timezone: str, message: str) -> None:
 def test_valid_schedule() -> None:
     validate_schedule("*/5 * * * *", "UTC", min_interval_sec=300)
     validate_schedule("30 3 * * 1", "Asia/Tokyo", min_interval_sec=300)
+
+
+@pytest.mark.parametrize(
+    ("cron", "interval"),
+    [
+        ("0 * * * *", 3600),
+        ("*/30 * * * *", 1800),
+        ("0,30 * * * *", 1800),
+        ("17 3 * * *", 86400),
+        ("17 3 * * 1-5", 86400),
+        ("17 3 * * 0", 604800),
+        ("17 3 * * 6", 604800),
+        ("*/15 * * * *", None),
+        ("0 */6 * * *", None),
+    ],
+)
+def test_preset_intervals(cron: str, interval: int | None) -> None:
+    assert preset_interval_sec(cron) == interval
+
+
+@pytest.mark.parametrize("cooldown", [299, 300, 301])
+@pytest.mark.parametrize(
+    "profile",
+    [
+        {"type": "constant", "rate": 1, "duration_sec": 600},
+        {"type": "constant", "rate": 1, "duration_sec": 1200},
+        {"type": "ramp_up", "start_rate": 1, "end_rate": 2, "ramp_sec": 200, "hold_sec": 400},
+        {"type": "step", "start_rate": 1, "step_rate": 1, "step_duration_sec": 100, "max_steps": 6},
+        {},
+    ],
+)
+def test_batch_duration_boundary_and_fallback(
+    make_settings: Callable[..., Settings], profile: dict[str, Any], cooldown: int
+) -> None:
+    """Считается максимум длительностей, включая все ступени, лимиты и запасной вариант."""
+    scenarios = [
+        Scenario(load_profile=profile),
+        Scenario(load_profile={"type": "constant", "rate": 1, "duration_sec": 1}),
+    ]
+    with Session() as session:
+        service = ScheduleService(
+            session, make_settings(max_duration_sec=600, site_cooldown_sec=cooldown)
+        )
+        if cooldown <= 300:
+            service._validate_batch("*/30 * * * *", scenarios)
+        else:
+            with pytest.raises(ScheduleBatchTooLongError, match="1802 seconds"):
+                service._validate_batch("*/30 * * * *", scenarios)
+        # Произвольный cron не проверяется на вместимость пакета.
+        service._validate_batch("*/15 * * * *", scenarios)
 
 
 @pytest.fixture
@@ -141,11 +198,13 @@ def test_unverified_site_is_skipped_but_schedule_advances(
     assert schedule.next_run_at is not None and schedule.next_run_at > utcnow()
 
 
-def test_active_run_and_cooldown_block_new_run(session: Session, service: ScheduleService) -> None:
+def test_scheduled_runs_queue_during_cooldown_and_wait_for_claim(
+    session: Session, service: ScheduleService
+) -> None:
     schedule = make_schedule(session, next_run_at=utcnow() - timedelta(minutes=1))
     session.add(TestRun(site_id=schedule.site_id, scenario_id=schedule.scenario_id))
     session.commit()
-    assert service.enqueue_due() == []  # уже есть запуск в очереди
+    assert len(service.enqueue_due()) == 1  # расписание ждёт ручной запуск в очереди
 
     other = make_schedule(session, next_run_at=utcnow() - timedelta(minutes=1), host="c.example")
     session.add(
@@ -158,7 +217,17 @@ def test_active_run_and_cooldown_block_new_run(session: Session, service: Schedu
         )
     )
     session.commit()
-    assert service.enqueue_due() == []  # пауза между тестами ещё не прошла
+    [waiting] = service.enqueue_due()
+    repo = RunRepository(session)
+    # Первый сайт занят ручным запуском; второй ждёт окончания паузы.
+    manual = repo.claim_next(max_running=3, now=utcnow(), site_cooldown_sec=300)
+    assert manual is not None and manual.site_id == schedule.site_id
+    session.commit()
+    assert repo.claim_next(max_running=3, now=utcnow(), site_cooldown_sec=300) is None
+    ready = repo.claim_next(
+        max_running=3, now=utcnow() + timedelta(seconds=300), site_cooldown_sec=300
+    )
+    assert ready is not None and ready.id == waiting.id
 
 
 def test_deleted_scenario_is_skipped(session: Session, service: ScheduleService) -> None:
@@ -171,7 +240,7 @@ def test_deleted_scenario_is_skipped(session: Session, service: ScheduleService)
 def test_two_runners_do_not_double_schedule(
     session: Session, make_settings: Callable[..., Settings], clean_database: str
 ) -> None:
-    """Пока первый runner держит строку расписания, второй её пропускает (SKIP LOCKED)."""
+    """Пока первый runner держит сайт, второй пропускает его расписание (SKIP LOCKED)."""
     from loadwatch.repositories.schedule_repository import ScheduleRepository
 
     make_schedule(session, next_run_at=utcnow() - timedelta(minutes=1))
@@ -182,3 +251,143 @@ def test_two_runners_do_not_double_schedule(
         assert ScheduleRepository(second).due_for_update(utcnow(), limit=10) == []
         first.rollback()
     engine.dispose()
+
+
+def test_batch_is_ordered_serial_and_not_duplicated(
+    session: Session, service: ScheduleService, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Три запуска идут по очереди, следующий тик не повторяет незавершённый пакет."""
+    import logging
+
+    now = utcnow()
+    schedule = make_schedule(session, next_run_at=now - timedelta(minutes=1))
+    scenarios = [
+        Scenario(site_id=schedule.site_id, name=f"s{i}", load_profile={}) for i in range(2)
+    ]
+    session.add_all(scenarios)
+    session.flush()
+    ids = [scenarios[1].id, schedule.scenario_id, scenarios[0].id]
+    assert all(ids)
+    schedule.scenario_ids = [value for value in ids if value is not None]
+    session.commit()
+    runs = service.enqueue_due(now=now)
+    assert [run.scenario_id for run in runs] == ids
+    repo = RunRepository(session)
+    for index, expected in enumerate(runs):
+        claimed = repo.claim_next(max_running=3, now=now, site_cooldown_sec=300)
+        assert claimed is not None and claimed.id == expected.id
+        session.commit()
+        assert repo.claim_next(max_running=3, now=now, site_cooldown_sec=300) is None
+        if index == 0:
+            with caplog.at_level(logging.INFO):
+                assert service.enqueue_due(now=now + timedelta(hours=2)) == []
+            assert "unfinished batch" in caplog.text
+        claimed.status = "finished"
+        claimed.started_at = now - timedelta(seconds=1)
+        claimed.finished_at = now
+        session.commit()
+        assert (
+            repo.claim_next(max_running=3, now=now + timedelta(seconds=299), site_cooldown_sec=300)
+            is None
+        )
+        now += timedelta(seconds=300)
+    assert len(service.enqueue_due(now=now + timedelta(hours=4))) == 3
+
+
+def test_enqueue_refreshes_schedule_after_scenario_deletion(
+    session: Session, service: ScheduleService, make_settings: Callable[..., Settings]
+) -> None:
+    """Список, прочитанный до удаления в другой транзакции, не используется для пакета."""
+    from loadwatch.services.scenario_service import ScenarioService
+
+    now = utcnow()
+    schedule = make_schedule(session, next_run_at=now - timedelta(minutes=1))
+    first = schedule.scenario_id
+    assert first is not None
+    remaining = Scenario(site_id=schedule.site_id, name="remaining", load_profile={})
+    session.add(remaining)
+    session.flush()
+    schedule.scenario_ids = [first, remaining.id]
+    session.commit()
+    site = session.get(Site, schedule.site_id)
+    assert site is not None
+    with Session(session.get_bind()) as other:
+        owner = other.get(User, site.owner_id)
+        assert owner is not None
+        ScenarioService(other, make_settings()).delete(owner, first)
+    assert schedule.scenario_ids == [first, remaining.id]
+    [run] = service.enqueue_due(now=now)
+    assert run.scenario_id == remaining.id
+    assert schedule.scenario_id == remaining.id
+
+
+def test_batch_integrity_failure_rolls_back_only_one_site(
+    session: Session,
+    service: ScheduleService,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Ошибка второго INSERT отменяет первый INSERT, но не пакет следующего сайта."""
+    import uuid
+
+    from sqlalchemy import func, select
+
+    now = utcnow()
+    broken = make_schedule(session, next_run_at=now - timedelta(minutes=2))
+    extra = Scenario(site_id=broken.site_id, name="extra", load_profile={})
+    session.add(extra)
+    session.flush()
+    broken.scenario_ids = [*broken.scenario_ids, extra.id]
+    session.commit()
+    good = make_schedule(session, next_run_at=now - timedelta(minutes=1), host="good.example")
+    original_add = RunRepository.add
+
+    def fail_second(repo: RunRepository, run: TestRun) -> TestRun:
+        if run.scenario_id == extra.id:
+            run.scenario_id = uuid.uuid4()
+        return original_add(repo, run)
+
+    monkeypatch.setattr(RunRepository, "add", fail_second)
+    [run] = service.enqueue_due(now=now)
+    assert run.site_id == good.site_id
+    assert (
+        session.scalar(
+            select(func.count()).select_from(TestRun).where(TestRun.site_id == broken.site_id)
+        )
+        == 0
+    )
+    assert "batch integrity error" in caplog.text
+
+
+def test_schedule_skips_missing_secrets_and_keeps_other_scenarios(
+    session: Session, service: ScheduleService, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Сохранение разрешено, сценарий без секрета пропускается без отмены остальных."""
+    import logging
+
+    from loadwatch.schemas.schedule import ScheduleIn
+
+    schedule = make_schedule(session, next_run_at=utcnow() - timedelta(minutes=1))
+    missing = Scenario(
+        site_id=schedule.site_id,
+        name="missing",
+        load_profile={"type": "constant", "rate": 1, "duration_sec": 1},
+        flow=[{"name": "home", "path": "/", "headers": {"X-Key": "{{secret.KEY}}"}}],
+    )
+    last = Scenario(site_id=schedule.site_id, name="last", load_profile={})
+    session.add_all([missing, last])
+    session.flush()
+    ids = [*schedule.scenario_ids, missing.id, last.id]
+    site = session.get(Site, schedule.site_id)
+    assert site is not None
+    owner = session.get(User, site.owner_id)
+    assert owner is not None
+    saved = service.put(owner, site.id, ScheduleIn(scenario_ids=ids, cron="0 * * * *"))
+    assert saved.scenario_ids == ids
+    schedule.next_run_at = utcnow() - timedelta(minutes=1)
+    session.commit()
+    with caplog.at_level(logging.INFO):
+        runs = service.enqueue_due()
+    assert [run.scenario_id for run in runs] == [ids[0], ids[2]]
+    assert [run.schedule_position for run in runs] == [0, 2]
+    assert f"Schedule scenario {missing.id} skipped: missing secrets" in caplog.text

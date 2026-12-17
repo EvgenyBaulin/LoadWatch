@@ -121,6 +121,8 @@ ssh root@<IP> 'grep REGISTRATION_INVITE_CODE /etc/loadwatch/env'
 
 В `/etc/loadwatch/demo.env` можно задать `DEMO_CAPACITY_RPS` (потолок `/limited`, по умолчанию 50), `DEMO_LATENCY_MS` (базовая задержка) и `DEMO_ADMIN_TOKEN` (управление задержкой через `/admin/latency` — удобно показывать регрессию). Логин демо: `demo` / `demo-password` (`POST /api/login` → `data.token`).
 
+Сервер, где демо поставили раньше (юнит был static, без автозапуска): оставить демо — `systemctl enable --now demo-target`; убрать — `systemctl disable --now demo-target`, удалить сайт Nginx (`/etc/nginx/sites-enabled/loadwatch-demo.conf` и `sites-available`, затем `systemctl reload nginx`) и сертификат `certbot delete --cert-name <поддомен>`. Деплой перезапускает демо, только если `systemctl is-enabled demo-target` печатает `enabled`.
+
 ## 5. Профили ресурсов
 
 `RESOURCE_PROFILE` задаёт стартовые лимиты. Пользователь может их только сужать в своих сценариях; администратор — переопределить любой (`MAX_RPS=…` и т. д.).
@@ -184,7 +186,7 @@ sudo -u postgres pg_dump loadwatch > backup.sql   # резервная копи�
 На сервере — `docker-compose.prod.yml` за Nginx хоста (`deploy/nginx-docker.conf`). Образы публикуются в GHCR при каждом релизе (`linux/amd64` и `linux/arm64`):
 
 ```sh
-LOADWATCH_IMAGE_PREFIX=ghcr.io/evgenybaulin/ LOADWATCH_TAG=0.1.1 \
+LOADWATCH_IMAGE_PREFIX=ghcr.io/evgenybaulin/ LOADWATCH_TAG=0.1.2 \
     docker compose -f docker-compose.prod.yml up -d --no-build
 ```
 

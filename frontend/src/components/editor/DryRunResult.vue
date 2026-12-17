@@ -7,6 +7,7 @@ import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
 import { tk } from '@/i18n'
 import Icon from '@/components/Icon.vue'
+import HelpHint from '@/components/HelpHint.vue'
 
 defineProps<{ result: DryRunOut }>()
 const { t } = useI18n()
@@ -14,11 +15,11 @@ const fmt = useFormat()
 const { codeText } = useErrorText()
 
 const TIMINGS = [
-  { key: 'dns_ms', label: tk('charts.timing.dns') },
-  { key: 'connect_ms', label: tk('charts.timing.connect') },
-  { key: 'tls_ms', label: tk('charts.timing.tls') },
-  { key: 'ttfb_ms', label: tk('charts.timing.ttfb') },
-  { key: 'transfer_ms', label: tk('charts.timing.transfer') },
+  { key: 'dns_ms', label: tk('charts.timing.dns'), hint: tk('hint.timing.dns') },
+  { key: 'connect_ms', label: tk('charts.timing.connect'), hint: tk('hint.timing.connect') },
+  { key: 'tls_ms', label: tk('charts.timing.tls'), hint: tk('hint.timing.tls') },
+  { key: 'ttfb_ms', label: tk('charts.timing.ttfb'), hint: tk('hint.timing.ttfb') },
+  { key: 'transfer_ms', label: tk('charts.timing.transfer'), hint: tk('hint.timing.transfer') },
 ] as const
 
 function timing(timings: Record<string, number>, key: string): number | undefined {
@@ -54,17 +55,26 @@ function timing(timings: Record<string, number>, key: string): number | undefine
         </p>
         <dl class="dl timings">
           <template v-for="tm in TIMINGS" :key="tm.key">
-            <dt>{{ t(tm.label) }}</dt>
+            <dt>
+              {{ t(tm.label) }}
+              <HelpHint compact :term="t(tm.label)" :text="t(tm.hint)" />
+            </dt>
             <dd class="num">{{ fmt.ms(timing(step.timings, tm.key)) }}</dd>
           </template>
-          <dt>{{ t('dryRun.responseSize') }}</dt>
+          <dt>
+            {{ t('dryRun.responseSize') }}
+            <HelpHint compact :term="t('dryRun.responseSize')" :text="t('hint.editor.responseSize')" />
+          </dt>
           <dd class="num">
             {{ fmt.bytes(step.response_bytes) }}
             <span v-if="step.truncated" class="badge badge-warning">{{ t('dryRun.truncated') }}</span>
           </dd>
         </dl>
         <div v-if="Object.keys(step.extracted).length" class="extracted">
-          <p class="field-label">{{ t('dryRun.extracted') }}</p>
+          <p class="field-label">
+            {{ t('dryRun.extracted') }}
+            <HelpHint compact :term="t('dryRun.extracted')" :text="t('hint.editor.extracted')" />
+          </p>
           <dl class="dl">
             <template v-for="(value, name) in step.extracted" :key="name">
               <dt class="mono">{{ name }}</dt>

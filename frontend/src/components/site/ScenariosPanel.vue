@@ -14,6 +14,8 @@ import Skeleton from '@/components/Skeleton.vue'
 import { useFormat } from '@/composables/useFormat'
 import { PROFILE_TYPE_KEYS } from '@/i18n/labels'
 import { uniqueName } from '@/utils/uniqueName'
+import HelpHint from '@/components/HelpHint.vue'
+import HintBadge from '@/components/HintBadge.vue'
 
 const props = defineProps<{
   siteId: string
@@ -95,7 +97,7 @@ async function runAdded(): Promise<void> {
 </script>
 
 <template>
-  <Panel id="scenarios" :title="t('site.scenariosTitle')" flush>
+  <Panel id="scenarios" :title="t('site.scenariosTitle')" :hint="t('hint.scenarios.panel')" flush>
     <template #actions>
       <button
         v-if="!empty"
@@ -144,20 +146,39 @@ async function runAdded(): Promise<void> {
         <caption class="sr-only">{{ t('site.scenariosTitle') }}</caption>
         <thead>
           <tr>
-            <th scope="col">{{ t('site.scenarioName') }}</th>
-            <th scope="col">{{ t('site.scenarioProfile') }}</th>
-            <th scope="col" class="num">{{ t('site.scenarioSteps') }}</th>
-            <th scope="col">{{ t('site.scenarioSlo') }}</th>
-            <th scope="col">{{ t('site.scenarioUpdated') }}</th>
+            <th scope="col">
+              {{ t('site.scenarioName') }}
+              <HelpHint compact :term="t('site.scenarioName')" :text="t('hint.scenarios.name')" />
+            </th>
+            <th scope="col">
+              {{ t('site.scenarioProfile') }}
+              <HelpHint compact :term="t('site.scenarioProfile')" :text="t('hint.scenarios.profile')" />
+            </th>
+            <th scope="col" class="num">
+              {{ t('site.scenarioSteps') }}
+              <HelpHint compact :term="t('site.scenarioSteps')" :text="t('hint.scenarios.steps')" />
+            </th>
+            <th scope="col">
+              {{ t('site.scenarioSlo') }}
+              <HelpHint compact :term="t('site.scenarioSlo')" :text="t('hint.scenarios.slo')" />
+            </th>
+            <th scope="col">
+              {{ t('site.scenarioUpdated') }}
+              <HelpHint compact :term="t('site.scenarioUpdated')" :text="t('hint.scenarios.updated')" />
+            </th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="s in scenarios" :key="s.id">
             <td>
               <RouterLink :to="`/scenarios/${s.id}/edit`">{{ s.name }}</RouterLink>
-              <span v-if="s.missing_secrets.length" class="badge badge-warning secret-badge">
-                {{ t('site.missingSecrets', { n: s.missing_secrets.length }, s.missing_secrets.length) }}
-              </span>
+              <HintBadge
+                v-if="s.missing_secrets.length"
+                class="secret-badge"
+                tone="warning"
+                :label="t('site.missingSecrets', { n: s.missing_secrets.length }, s.missing_secrets.length)"
+                :hint="t('hint.scenarios.missingSecrets')"
+              />
             </td>
             <td>{{ profileLabel(s.load_profile.type) }}</td>
             <td class="num">{{ s.flow.length }}</td>

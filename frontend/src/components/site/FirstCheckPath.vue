@@ -75,7 +75,7 @@ function act(id: (typeof STEPS)[number]['id']): void {
 </script>
 
 <template>
-  <Panel v-if="!allDone || keepWhenDone" :title="t('path.title')" :description="t('path.progress', { done: doneCount, total: STEPS.length })">
+  <Panel v-if="!allDone || keepWhenDone" :title="t('path.title')" :hint="t('hint.site.firstCheck')" :description="t('path.progress', { done: doneCount, total: STEPS.length })">
     <ol class="path">
       <li
         v-for="(step, index) in STEPS"

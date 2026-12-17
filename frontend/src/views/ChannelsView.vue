@@ -19,6 +19,9 @@ import { CHANNEL_EVENT_HINT_KEYS, CHANNEL_EVENT_KEYS, CHANNEL_TYPE_KEYS } from '
 import { useAuthStore } from '@/stores/auth'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useToastStore } from '@/stores/toasts'
+import LabelWithHint from '@/components/LabelWithHint.vue'
+import HelpHint from '@/components/HelpHint.vue'
+import HintBadge from '@/components/HintBadge.vue'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
@@ -30,12 +33,12 @@ const TYPES: ChannelType[] = ['telegram', 'email', 'slack', 'discord', 'webhook'
 const EVENTS: ChannelEvent[] = ['regression', 'slo_breach', 'run_failed', 'site_unverified', 'recovery', 'digest']
 
 /** Поле настроек канала для каждого типа; секретные поля сервер не возвращает. */
-const CONFIG_FIELD: Record<ChannelType, { key: string; label: string; placeholder: string; secret: boolean; type: string }> = {
-  telegram: { key: 'chat_id', label: tk('channels.config.chat_id'), placeholder: tk('channels.config.chatIdPlaceholder'), secret: false, type: 'text' },
-  email: { key: 'email', label: tk('channels.config.email'), placeholder: tk('channels.config.emailPlaceholder'), secret: false, type: 'email' },
-  slack: { key: 'webhook_url', label: tk('channels.config.webhook_url'), placeholder: tk('channels.config.slackPlaceholder'), secret: true, type: 'url' },
-  discord: { key: 'webhook_url', label: tk('channels.config.webhook_url'), placeholder: tk('channels.config.discordPlaceholder'), secret: true, type: 'url' },
-  webhook: { key: 'url', label: tk('channels.config.url'), placeholder: tk('channels.config.urlPlaceholder'), secret: true, type: 'url' },
+const CONFIG_FIELD: Record<ChannelType, { key: string; label: string; placeholder: string; secret: boolean; type: string; hint: string }> = {
+  telegram: { key: 'chat_id', label: tk('channels.config.chat_id'), placeholder: tk('channels.config.chatIdPlaceholder'), secret: false, type: 'text', hint: tk('hint.channels.chatId') },
+  email: { key: 'email', label: tk('channels.config.email'), placeholder: tk('channels.config.emailPlaceholder'), secret: false, type: 'email', hint: tk('hint.channels.email') },
+  slack: { key: 'webhook_url', label: tk('channels.config.webhook_url'), placeholder: tk('channels.config.slackPlaceholder'), secret: true, type: 'url', hint: tk('hint.channels.webhookUrl') },
+  discord: { key: 'webhook_url', label: tk('channels.config.webhook_url'), placeholder: tk('channels.config.discordPlaceholder'), secret: true, type: 'url', hint: tk('hint.channels.webhookUrl') },
+  webhook: { key: 'url', label: tk('channels.config.url'), placeholder: tk('channels.config.urlPlaceholder'), secret: true, type: 'url', hint: tk('hint.channels.url') },
 }
 
 const channels = useResource(() => channelsApi.list())
@@ -71,6 +74,15 @@ const savedNote = ref<{ tone: 'ok' | 'warn'; text: string } | null>(null)
 const chatIdError = ref<string | null>(null)
 const formEl = ref<HTMLElement | null>(null)
 const field = computed(() => CONFIG_FIELD[form.type])
+// Пояснения к событиям (ключи статические, чтобы их видели проверки локалей).
+const eventHints = computed<Record<ChannelEvent, string>>(() => ({
+  regression: t('hint.channels.event.regression'),
+  slo_breach: t('hint.channels.event.slo_breach'),
+  run_failed: t('hint.channels.event.run_failed'),
+  site_unverified: t('hint.channels.event.site_unverified'),
+  recovery: t('hint.channels.event.recovery'),
+  digest: t('hint.channels.event.digest'),
+}))
 // Секретное поле при редактировании можно оставить пустым — сервер сохранит прежнее значение.
 const keepsSecret = computed(() => form.id !== null && field.value.secret)
 
@@ -254,14 +266,17 @@ async function saveSettings(): Promise<void> {
   <div class="page page-form">
     <div v-if="signingSecret" class="callout callout-warning" role="alert">
       <div class="stack-sm grow">
-        <strong>{{ t('channels.signingSecretTitle') }}</strong>
+        <span class="row">
+          <strong>{{ t('channels.signingSecretTitle') }}</strong>
+          <HelpHint compact :term="t('channels.signingSecretTitle')" :text="t('hint.channels.signingSecret')" />
+        </span>
         <span class="small">{{ t('channels.signingSecretText') }}</span>
         <div class="row"><code>{{ signingSecret }}</code><CopyButton :text="signingSecret" /></div>
       </div>
       <button type="button" class="btn btn-sm" @click="signingSecret = null">{{ t('channels.signingSecretDone') }}</button>
     </div>
 
-    <Panel :title="t('channels.title')" flush>
+    <Panel :title="t('channels.title')" :hint="t('hint.channels.panel')" flush>
       <template #actions>
         <button type="button" class="btn btn-sm btn-primary" @click="openCreate">
           <Icon name="plus" :size="12" />{{ t('channels.add') }}
@@ -271,20 +286,21 @@ async function saveSettings(): Promise<void> {
       <form v-if="formOpen" ref="formEl" class="channel-form stack" novalidate @submit.prevent="save">
         <h3>{{ form.id ? t('channels.editTitle') : t('channels.createTitle') }}</h3>
         <div class="form-grid">
-          <label class="field">
-            <span class="field-label">{{ t('channels.type') }}</span>
-            <select v-model="form.type" name="form_type" class="select" :disabled="form.id !== null">
+          <div class="field">
+            <LabelWithHint for="channel-type" :label="t('channels.type')" :hint="t('hint.channels.type')" />
+            <select id="channel-type" v-model="form.type" name="form_type" class="select" :disabled="form.id !== null">
               <option v-for="type in TYPES" :key="type" :value="type">{{ t(CHANNEL_TYPE_KEYS[type]) }}</option>
             </select>
-          </label>
-          <label class="field">
-            <span class="field-label">{{ t('channels.name') }}</span>
-            <input v-model="form.name" name="form_name" class="input" maxlength="100" required :aria-invalid="Boolean(formFields.name)" />
+          </div>
+          <div class="field">
+            <LabelWithHint for="channel-name" :label="t('channels.name')" :hint="t('hint.channels.name')" />
+            <input id="channel-name" v-model="form.name" name="form_name" class="input" maxlength="100" required :aria-invalid="Boolean(formFields.name)" />
             <span v-if="formFields.name" class="field-error">{{ formFields.name.text }}</span>
-          </label>
-          <label v-if="form.type !== 'telegram'" class="field">
-            <span class="field-label">{{ t(field.label) }}</span>
+          </div>
+          <div v-if="form.type !== 'telegram'" class="field">
+            <LabelWithHint for="channel-value" :label="t(field.label)" :hint="t(field.hint)" />
             <input
+              id="channel-value"
               v-model="form.value"
               name="form_value"
               class="input mono"
@@ -292,7 +308,7 @@ async function saveSettings(): Promise<void> {
               :placeholder="keepsSecret ? t('channels.keepSecret') : t(field.placeholder)"
               :required="!keepsSecret"
             />
-          </label>
+          </div>
         </div>
         <TelegramConnect
           v-if="form.type === 'telegram'"
@@ -305,22 +321,31 @@ async function saveSettings(): Promise<void> {
           @reload-bot="bot.reload()"
         />
         <p v-if="form.type === 'webhook' && !form.id" class="field-hint">{{ t('channels.webhookHint') }}</p>
-        <fieldset>
-          <legend>{{ t('channels.eventsLegend') }}</legend>
+        <fieldset aria-labelledby="channel-events">
+          <span class="label-line">
+            <span id="channel-events" class="legend-text">{{ t('channels.eventsLegend') }}</span>
+            <HelpHint :term="t('channels.eventsLegend')" :text="t('hint.channels.events')" />
+          </span>
           <div class="events">
-            <label v-for="event in EVENTS" :key="event" class="event">
-              <input v-model="form.events" name="events" type="checkbox" :value="event" />
-              <span>
-                {{ t(CHANNEL_EVENT_KEYS[event]) }}
-                <span class="field-hint block">{{ t(CHANNEL_EVENT_HINT_KEYS[event]) }}</span>
-              </span>
-            </label>
+            <div v-for="event in EVENTS" :key="event" class="event-row">
+              <label class="event">
+                <input v-model="form.events" name="events" type="checkbox" :value="event" />
+                <span>
+                  {{ t(CHANNEL_EVENT_KEYS[event]) }}
+                  <span class="field-hint block">{{ t(CHANNEL_EVENT_HINT_KEYS[event]) }}</span>
+                </span>
+              </label>
+              <HelpHint :term="t(CHANNEL_EVENT_KEYS[event])" :text="eventHints[event]" />
+            </div>
           </div>
         </fieldset>
-        <label class="checkbox">
-          <input v-model="form.enabled" name="form_enabled" type="checkbox" />
-          {{ t('channels.enabled') }}
-        </label>
+        <div class="row">
+          <label class="checkbox">
+            <input v-model="form.enabled" name="form_enabled" type="checkbox" />
+            {{ t('channels.enabled') }}
+          </label>
+          <HelpHint :term="t('channels.enabled')" :text="t('hint.channels.enabled')" />
+        </div>
         <ErrorMessage v-if="formError" :error="formError" />
         <div class="row">
           <button type="submit" class="btn btn-primary" :disabled="saving || !form.name.trim()">
@@ -357,9 +382,11 @@ async function saveSettings(): Promise<void> {
               <span class="badge badge-neutral">{{ t(CHANNEL_TYPE_KEYS[channel.type]) }}</span>
               <span v-if="channel.config.host" class="mono small muted">{{ channel.config.host }}</span>
               <span v-else-if="channel.config.chat_id || channel.config.email" class="mono small muted">{{ channel.config.chat_id ?? channel.config.email }}</span>
-              <span class="badge" :class="channel.enabled ? 'badge-success' : 'badge-neutral'">
-                {{ channel.enabled ? t('channels.on') : t('channels.off') }}
-              </span>
+              <HintBadge
+                :tone="channel.enabled ? 'success' : 'neutral'"
+                :label="channel.enabled ? t('channels.on') : t('channels.off')"
+                :hint="channel.enabled ? t('hint.channels.on') : t('hint.channels.off')"
+              />
             </div>
             <p class="small muted">
               {{ eventsText(channel) }}
@@ -391,44 +418,47 @@ async function saveSettings(): Promise<void> {
       </ul>
     </Panel>
 
-    <Panel :title="t('settings.title')">
+    <Panel :title="t('settings.title')" :hint="t('hint.settings.panel')">
       <form class="stack" @submit.prevent="saveSettings">
         <div class="form-grid">
-          <label class="field">
-            <span class="field-label">{{ t('settings.locale') }}</span>
-            <select v-model="settings.locale" name="locale" class="select">
+          <div class="field">
+            <LabelWithHint for="settings-locale" :label="t('settings.locale')" :hint="t('hint.settings.locale')" />
+            <select id="settings-locale" v-model="settings.locale" name="locale" class="select">
               <option value="ru">{{ t('language.ru') }}</option>
               <option value="en">{{ t('language.en') }}</option>
             </select>
             <span class="field-hint">{{ t('settings.localeHint') }}</span>
-          </label>
-          <label class="field">
-            <span class="field-label">{{ t('settings.timezone') }}</span>
-            <select v-model="settings.timezone" name="timezone" class="select">
+          </div>
+          <div class="field">
+            <LabelWithHint for="settings-timezone" :label="t('settings.timezone')" :hint="t('hint.settings.timezone')" />
+            <select id="settings-timezone" v-model="settings.timezone" name="timezone" class="select">
               <option v-for="zone in zones" :key="zone" :value="zone">{{ zone }}</option>
             </select>
             <span class="field-hint">{{ t('settings.timezoneHint') }}</span>
-          </label>
+          </div>
         </div>
-        <fieldset class="stack-sm">
-          <legend>{{ t('settings.digest') }}</legend>
-          <label class="checkbox">
-            <input v-model="settings.digest_enabled" name="digest_enabled" type="checkbox" />
-            {{ t('settings.digestEnabled') }}
-          </label>
+        <fieldset class="stack-sm" aria-labelledby="settings-digest">
+          <span class="label-line">
+            <span id="settings-digest" class="legend-text">{{ t('settings.digest') }}</span>
+            <HelpHint :term="t('settings.digest')" :text="t('hint.settings.digest')" />
+          </span>
+          <div class="digest-switch">
+            <input id="digest-enabled" v-model="settings.digest_enabled" name="digest_enabled" type="checkbox" />
+            <LabelWithHint for="digest-enabled" :label="t('settings.digestEnabled')" :hint="t('hint.settings.digestEnabled')" />
+          </div>
           <div class="form-grid">
-            <label class="field">
-              <span class="field-label">{{ t('settings.digestWeekday') }}</span>
-              <select v-model.number="settings.digest_weekday" name="digest_weekday" class="select" :disabled="!settings.digest_enabled">
+            <div class="field">
+              <LabelWithHint for="settings-weekday" :label="t('settings.digestWeekday')" :hint="t('hint.settings.digestWeekday')" />
+              <select id="settings-weekday" v-model.number="settings.digest_weekday" name="digest_weekday" class="select" :disabled="!settings.digest_enabled">
                 <option v-for="(name, i) in weekdays" :key="i" :value="i">{{ name }}</option>
               </select>
-            </label>
-            <label class="field">
-              <span class="field-label">{{ t('settings.digestHour') }}</span>
-              <select v-model.number="settings.digest_hour" name="digest_hour" class="select" :disabled="!settings.digest_enabled">
+            </div>
+            <div class="field">
+              <LabelWithHint for="settings-hour" :label="t('settings.digestHour')" :hint="t('hint.settings.digestHour')" />
+              <select id="settings-hour" v-model.number="settings.digest_hour" name="digest_hour" class="select" :disabled="!settings.digest_enabled">
                 <option v-for="(label, h) in hours" :key="h" :value="h">{{ label }}</option>
               </select>
-            </label>
+            </div>
           </div>
           <span class="field-hint">{{ t('settings.digestHint') }}</span>
         </fieldset>
@@ -444,6 +474,11 @@ async function saveSettings(): Promise<void> {
 </template>
 
 <style scoped>
+.digest-switch { display: flex; align-items: flex-start; gap: var(--space-2); }
+.digest-switch > input { margin-top: 6px; flex: none; }
+.digest-switch :deep(.label-row) { display: inline; }
+.digest-switch :deep(.field-label) { font-size: var(--fs-base); color: var(--text); }
+
 .pad {
   padding: var(--space-3);
 }
@@ -476,7 +511,16 @@ async function saveSettings(): Promise<void> {
   }
 }
 
+.event-row {
+  display: flex;
+  gap: var(--space-1);
+  align-items: flex-start;
+  min-width: 0;
+}
+
 .event {
+  flex: 1;
+  min-width: 0;
   display: flex;
   gap: var(--space-2);
   align-items: flex-start;

@@ -78,7 +78,8 @@ log "перезапуск loadwatch-api"
 sudo -n /usr/bin/systemctl restart loadwatch-api.service
 # Демо-цель — только если она включена (bootstrap-server.sh с DEMO_DOMAIN). restart
 # запускает и ещё не стартовавшую: при первом деплое кода до этого не было.
-if systemctl is-enabled --quiet demo-target.service 2>/dev/null; then
+# Сравниваем вывод, а не код возврата: у static-юнита is-enabled тоже завершается с 0.
+if [[ $(systemctl is-enabled demo-target.service 2>/dev/null || true) == enabled ]]; then
     sudo -n /usr/bin/systemctl restart demo-target.service
 fi
 

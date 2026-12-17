@@ -34,7 +34,7 @@ class Scenario(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     # {"type": "constant", "rate": 10, "duration_sec": 60} — см. loadwatch.runner.profiles
     load_profile: Mapped[dict[str, Any]] = mapped_column(JsonType, nullable=False)
-    # Список шагов потока; формат шагов — loadwatch.flow (фаза 4).
+    # Список шагов потока; формат шагов — loadwatch.flow.
     flow: Mapped[list[dict[str, Any]]] = mapped_column(
         JsonType, nullable=False, default=default_flow
     )

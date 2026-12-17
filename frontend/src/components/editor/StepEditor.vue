@@ -123,20 +123,21 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
 
     <div v-show="expanded" :id="`${id}-body`" class="step-body">
       <div class="grid-main">
-        <label class="field">
-          <span class="field-label">{{ t('editor.step.name') }}</span>
-          <input v-model="step.name" name="step_name" class="input" maxlength="100" required :aria-invalid="Boolean(err('name'))" />
+        <div class="field">
+          <LabelWithHint :for="`${id}-name`" :label="t('editor.step.name')" :hint="t('hint.editor.stepName')" />
+          <input :id="`${id}-name`" v-model="step.name" name="step_name" class="input" maxlength="100" required :aria-invalid="Boolean(err('name'))" />
           <span v-if="err('name')" class="field-error">{{ err('name')?.text }}</span>
-        </label>
-        <label class="field">
-          <span class="field-label">{{ t('editor.step.method') }}</span>
-          <select v-model="step.method" name="step_method" class="select">
+        </div>
+        <div class="field">
+          <LabelWithHint :for="`${id}-method`" :label="t('editor.step.method')" :hint="t('hint.editor.stepMethod')" />
+          <select :id="`${id}-method`" v-model="step.method" name="step_method" class="select">
             <option v-for="m in HTTP_METHODS" :key="m" :value="m">{{ m }}</option>
           </select>
-        </label>
-        <label class="field path">
-          <span class="field-label">{{ t('editor.step.path') }}</span>
+        </div>
+        <div class="field path">
+          <LabelWithHint :for="`${id}-path`" :label="t('editor.step.path')" :hint="t('hint.editor.stepPath')" />
           <input
+            :id="`${id}-path`"
             v-model="step.path"
             name="path"
             :data-step-path="index"
@@ -148,32 +149,39 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
           />
           <span v-if="pathRelativeError" class="field-error">{{ pathRelativeError }}</span>
           <span v-if="err('path')" class="field-error">{{ err('path')?.text }}</span>
-        </label>
+        </div>
       </div>
 
       <details class="advanced" :open="advancedOpen" @toggle="advancedOpen = ($event.target as HTMLDetailsElement).open">
         <summary>
           {{ t('editor.step.advanced') }}
+          <span @click.stop><HelpHint compact :term="t('editor.step.advanced')" :text="t('hint.editor.advanced')" /></span>
           <span class="muted small">{{ t('editor.step.advancedHint') }}</span>
         </summary>
         <div class="advanced-body">
           <KeyValueEditor
             v-model="step.headers"
             :legend="t('editor.step.headers')"
+            :hint="t('hint.editor.stepHeaders')"
             :key-placeholder="t('editor.step.headerName')"
             :value-placeholder="t('editor.step.headerValue')"
             :error="err('headers')?.text"
           />
 
-          <fieldset class="stack-sm">
-            <legend>{{ t('editor.body.title') }}</legend>
+          <fieldset class="stack-sm" :aria-labelledby="`${id}-body-title`">
+            <span class="label-line">
+              <span :id="`${id}-body-title`" class="legend-text">{{ t('editor.body.title') }}</span>
+              <HelpHint :term="t('editor.body.title')" :text="t('hint.editor.body')" />
+            </span>
             <div class="row" role="radiogroup" :aria-label="t('editor.body.type')">
               <label v-for="type in BODY_TYPES" :key="type" class="checkbox">
                 <input v-model="step.bodyType" type="radio" :name="`${id}-body-type`" :value="type" />
                 {{ t(BODY_TYPE_KEYS[type]) }}
               </label>
+              <HelpHint compact :term="t('editor.body.type')" :text="t('hint.editor.bodyType')" />
             </div>
             <template v-if="step.bodyType === 'json' || step.bodyType === 'raw'">
+              <HelpHint compact :term="t('editor.body.content')" :text="t('hint.editor.bodyContent')" />
               <textarea
                 v-model="step.bodyText"
                 name="body_text"
@@ -191,28 +199,40 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
               v-if="step.bodyType === 'form'"
               v-model="step.bodyForm"
               :legend="t('editor.body.formFields')"
+              :hint="t('hint.editor.formFields')"
               :key-placeholder="t('editor.body.fieldName')"
               :value-placeholder="t('editor.body.fieldValue')"
             />
-            <label v-if="step.bodyType !== 'none'" class="field ct">
-              <span class="field-label">{{ t('editor.body.contentType') }}</span>
-              <input v-model="step.contentType" name="content_type" class="input mono" maxlength="200" :placeholder="t('editor.body.contentTypePlaceholder')" />
-            </label>
+            <div v-if="step.bodyType !== 'none'" class="field ct">
+              <LabelWithHint :for="`${id}-ctype`" :label="t('editor.body.contentType')" :hint="t('hint.editor.contentType')" />
+              <input :id="`${id}-ctype`" v-model="step.contentType" name="content_type" class="input mono" maxlength="200" :placeholder="t('editor.body.contentTypePlaceholder')" />
+            </div>
             <span v-if="err('body')" class="field-error">{{ err('body')?.text }}</span>
           </fieldset>
 
-          <fieldset class="stack-sm">
-            <legend>{{ t('editor.extract.title') }}</legend>
+          <fieldset class="stack-sm" :aria-labelledby="`${id}-extract-title`">
+            <span class="label-line">
+              <span :id="`${id}-extract-title`" class="legend-text">{{ t('editor.extract.title') }}</span>
+              <HelpHint :term="t('editor.extract.title')" :text="t('hint.editor.extract')" />
+            </span>
             <p class="field-hint hint-row">
               {{ t('editor.extract.hint') }}
-              <HelpHint :term="t('editor.extract.title')" :text="t('help.fields.extract')" />
             </p>
             <div v-for="(rule, ri) in step.extract" :key="ri" class="extract-row">
-              <input v-model="rule.var" name="var" class="input mono" maxlength="50" :placeholder="t('editor.extract.var')" :aria-label="`${t('editor.extract.var')} ${ri + 1}`" :aria-invalid="Boolean(err(`extract.${ri}.var`))" />
-              <select v-model="rule.source" name="rule_source" class="select" :aria-label="`${t('editor.extract.source')} ${ri + 1}`">
-                <option v-for="src in SOURCES" :key="src" :value="src">{{ t(EXTRACT_SOURCE_KEYS[src]) }}</option>
-              </select>
-              <input v-model="rule.expr" name="expr" class="input mono" maxlength="500" :placeholder="t(EXPR_PLACEHOLDER[rule.source])" :aria-label="`${t('editor.extract.expr')} ${ri + 1}`" :aria-invalid="Boolean(err(`extract.${ri}.expr`))" />
+              <div class="field">
+                <LabelWithHint :for="`${id}-extract-${ri}-var`" :label="t('editor.extract.var')" :hint="t('hint.editor.extractVar')" />
+                <input :id="`${id}-extract-${ri}-var`" v-model="rule.var" name="var" class="input mono" maxlength="50" :placeholder="t('editor.extract.var')" :aria-invalid="Boolean(err(`extract.${ri}.var`))" />
+              </div>
+              <div class="field">
+                <LabelWithHint :for="`${id}-extract-${ri}-source`" :label="t('editor.extract.source')" :hint="t('hint.editor.extractSource')" />
+                <select :id="`${id}-extract-${ri}-source`" v-model="rule.source" name="rule_source" class="select">
+                  <option v-for="src in SOURCES" :key="src" :value="src">{{ t(EXTRACT_SOURCE_KEYS[src]) }}</option>
+                </select>
+              </div>
+              <div class="field">
+                <LabelWithHint :for="`${id}-extract-${ri}-expr`" :label="t('editor.extract.expr')" :hint="t('hint.editor.extractExpr')" />
+                <input :id="`${id}-extract-${ri}-expr`" v-model="rule.expr" name="expr" class="input mono" maxlength="500" :placeholder="t(EXPR_PLACEHOLDER[rule.source])" :aria-invalid="Boolean(err(`extract.${ri}.expr`))" />
+              </div>
               <button type="button" class="btn btn-ghost btn-icon btn-sm" :aria-label="t('common.removeRow', { n: ri + 1 })" @click="removeRule(ri)">
                 <Icon name="trash" :size="13" />
               </button>
@@ -225,21 +245,21 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
 
           <div class="grid-checks">
             <div class="field">
-              <LabelWithHint :for="`${id}-status`" :label="t('editor.step.expectedStatus')" :hint="t('help.fields.expectedStatus')" />
+              <LabelWithHint :for="`${id}-status`" :label="t('editor.step.expectedStatus')" :hint="t('hint.editor.expectedStatus')" />
               <input :id="`${id}-status`" v-model="step.expectedStatus" name="expected_status" class="input mono" :placeholder="t('editor.step.expectedStatusPlaceholder')" :aria-invalid="Boolean(err('expected_status'))" />
               <span v-if="err('expected_status')" class="field-error">{{ err('expected_status')?.text }}</span>
               <span v-else class="field-hint">{{ t('editor.step.expectedStatusHint') }}</span>
             </div>
-            <label class="field">
-              <span class="field-label">{{ t('editor.step.assertContains') }}</span>
-              <input v-model="step.assertContains" name="assert_contains" class="input" maxlength="1000" :placeholder="t('editor.step.assertPlaceholder')" :aria-invalid="Boolean(err('assert_contains'))" />
+            <div class="field">
+              <LabelWithHint :for="`${id}-assert`" :label="t('editor.step.assertContains')" :hint="t('hint.editor.assertContains')" />
+              <input :id="`${id}-assert`" v-model="step.assertContains" name="assert_contains" class="input" maxlength="1000" :placeholder="t('editor.step.assertPlaceholder')" :aria-invalid="Boolean(err('assert_contains'))" />
               <span v-if="err('assert_contains')" class="field-error">{{ err('assert_contains')?.text }}</span>
-            </label>
-            <label class="field">
-              <span class="field-label">{{ t('editor.step.thinkMs') }}</span>
-              <input v-model.number="step.thinkMs" name="think_ms" class="input num" type="number" min="0" max="60000" step="100" :aria-invalid="Boolean(err('think_ms'))" />
+            </div>
+            <div class="field">
+              <LabelWithHint :for="`${id}-think`" :label="t('editor.step.thinkMs')" :hint="t('hint.editor.thinkMs')" />
+              <input :id="`${id}-think`" v-model.number="step.thinkMs" name="think_ms" class="input num" type="number" min="0" max="60000" step="100" :aria-invalid="Boolean(err('think_ms'))" />
               <span v-if="err('think_ms')" class="field-error">{{ err('think_ms')?.text }}</span>
-            </label>
+            </div>
           </div>
         </div>
       </details>
@@ -317,7 +337,7 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
 
 .grid-checks {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
   gap: var(--space-2);
 }
 
@@ -365,7 +385,8 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
 
 .extract-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 130px minmax(0, 2fr) auto;
+  grid-template-columns: minmax(0, 1fr) 150px minmax(0, 2fr) auto;
+  align-items: end;
   gap: var(--space-1);
 }
 
@@ -384,30 +405,8 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
 
 @media (max-width: 720px) {
   .grid-main,
-  .advanced > summary {
-  cursor: pointer;
-  font-weight: 500;
-  color: var(--accent-text);
-  width: fit-content;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  align-items: baseline;
-}
-
-.advanced > summary .muted {
-  font-weight: 400;
-}
-
-.advanced-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-}
-
-.extract-row {
-    grid-template-columns: 1fr;
+  .extract-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

@@ -1,7 +1,7 @@
 {
   "name": "loadwatch-frontend",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "engines": {
     "node": ">=20.19"
@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "type-check": "vue-tsc --noEmit",
-    "i18n:check": "node scripts/i18n-check.mjs"
+    "i18n:check": "node scripts/i18n-check.mjs",
+    "hints:check": "node scripts/hints-check.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "5.3.2",

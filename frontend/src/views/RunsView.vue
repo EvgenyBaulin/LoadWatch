@@ -16,6 +16,9 @@ import StatusBadge from '@/components/StatusBadge.vue'
 import { useFormat } from '@/composables/useFormat'
 import { useResource } from '@/composables/useResource'
 import { RUN_SOURCE_KEYS, RUN_STATUS_KEYS } from '@/i18n/labels'
+import LabelWithHint from '@/components/LabelWithHint.vue'
+import RunMarks from '@/components/RunMarks.vue'
+import RunSourceLabel from '@/components/RunSourceLabel.vue'
 
 const PAGE_SIZE = 25
 
@@ -52,15 +55,15 @@ function goTo(next: number): void {
 }
 
 const columns = computed<Column[]>(() => [
-  { key: 'queued_at', label: t('runs.columns.started'), sortable: true },
-  { key: 'status', label: t('runs.columns.status'), sortable: true },
-  { key: 'scenario', label: t('runs.columns.scenario'), sortable: true },
-  { key: 'source', label: t('runs.columns.source'), sortable: true },
-  { key: 'duration', label: t('runs.columns.duration'), numeric: true },
-  { key: 'p95', label: t('runs.columns.p95'), numeric: true, sortable: true },
-  { key: 'rps', label: t('runs.columns.rps'), numeric: true, sortable: true },
-  { key: 'errorRate', label: t('runs.columns.errorRate'), numeric: true, sortable: true },
-  { key: 'flags', label: t('runs.columns.flags') },
+  { key: 'queued_at', label: t('runs.columns.started'), hint: t('hint.runs.started'), sortable: true },
+  { key: 'status', label: t('runs.columns.status'), hint: t('hint.runs.status'), sortable: true },
+  { key: 'scenario', label: t('runs.columns.scenario'), hint: t('hint.runs.scenario'), sortable: true },
+  { key: 'source', label: t('runs.columns.source'), hint: t('hint.runs.source'), sortable: true },
+  { key: 'duration', label: t('runs.columns.duration'), hint: t('hint.runs.duration'), numeric: true },
+  { key: 'p95', label: t('runs.columns.p95'), hint: t('hint.runs.p95'), numeric: true, sortable: true },
+  { key: 'rps', label: t('runs.columns.rps'), hint: t('hint.runs.rps'), numeric: true, sortable: true },
+  { key: 'errorRate', label: t('runs.columns.errorRate'), hint: t('hint.runs.errorRate'), numeric: true, sortable: true },
+  { key: 'flags', label: t('runs.columns.flags'), hint: t('hint.runs.flags') },
 ])
 
 function sortValue(run: RunOut, key: string): string | number {
@@ -104,32 +107,32 @@ const SOURCES: RunSource[] = ['manual', 'schedule', 'hook']
 
 <template>
   <div class="page">
-    <Panel :title="t('runs.title')" flush>
+    <Panel :title="t('runs.title')" :hint="t('hint.runs.panel')" flush>
       <template #actions>
         <RouterLink :to="`/sites/${siteId}/dashboard`" class="btn btn-sm">{{ t('nav.dashboard') }}</RouterLink>
       </template>
       <form class="filters" :aria-label="t('runs.filters')" @submit.prevent>
-        <label class="field">
-          <span class="field-label">{{ t('runs.columns.status') }}</span>
-          <select v-model="filters.status" name="status" class="select">
+        <div class="field">
+          <LabelWithHint for="runs-filter-status" :label="t('runs.columns.status')" :hint="t('hint.runs.filterStatus')" />
+          <select id="runs-filter-status" v-model="filters.status" name="status" class="select">
             <option value="">{{ t('runs.any') }}</option>
             <option v-for="s in STATUSES" :key="s" :value="s">{{ t(RUN_STATUS_KEYS[s]) }}</option>
           </select>
-        </label>
-        <label class="field">
-          <span class="field-label">{{ t('runs.columns.scenario') }}</span>
-          <select v-model="filters.scenario_id" name="scenario_id" class="select">
+        </div>
+        <div class="field">
+          <LabelWithHint for="runs-filter-scenario" :label="t('runs.columns.scenario')" :hint="t('hint.runs.filterScenario')" />
+          <select id="runs-filter-scenario" v-model="filters.scenario_id" name="scenario_id" class="select">
             <option value="">{{ t('runs.any') }}</option>
             <option v-for="s in scenarios.data.value?.items ?? []" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>
-        </label>
-        <label class="field">
-          <span class="field-label">{{ t('runs.columns.source') }}</span>
-          <select v-model="filters.source" name="filters_source" class="select">
+        </div>
+        <div class="field">
+          <LabelWithHint for="runs-filter-source" :label="t('runs.columns.source')" :hint="t('hint.runs.filterSource')" />
+          <select id="runs-filter-source" v-model="filters.source" name="filters_source" class="select">
             <option value="">{{ t('runs.any') }}</option>
             <option v-for="s in SOURCES" :key="s" :value="s">{{ t(RUN_SOURCE_KEYS[s]) }}</option>
           </select>
-        </label>
+        </div>
         <button type="button" class="btn" :disabled="runs.loading.value" @click="runs.reload()">
           <Icon name="refresh" :size="13" />{{ t('common.refresh') }}
         </button>
@@ -152,19 +155,14 @@ const SOURCES: RunSource[] = ['manual', 'schedule', 'hook']
           </template>
           <template #cell-status="{ row }"><StatusBadge kind="run" :status="row.status" /></template>
           <template #cell-scenario="{ row }">{{ scenarioNames.get(row.scenario_id ?? '') ?? fmt.dash.value }}</template>
-          <template #cell-source="{ row }">{{ t(RUN_SOURCE_KEYS[row.source]) }}</template>
+          <template #cell-source="{ row }"><RunSourceLabel :source="row.source" /></template>
           <template #cell-duration="{ row }">{{ fmt.duration(row.started_at, row.finished_at) }}</template>
           <template #cell-p95="{ row }">{{ fmt.ms(row.metrics?.latency_p95_ms) }}</template>
           <template #cell-rps="{ row }">{{ fmt.rps(row.metrics?.rps) }}</template>
           <template #cell-errorRate="{ row }">{{ fmt.percent(row.metrics?.error_rate) }}</template>
           <template #cell-flags="{ row }">
             <div class="row">
-              <span v-if="row.generator_saturated" class="badge badge-warning" :title="t('run.saturatedWarning')">
-                <Icon name="warning" :size="11" />{{ t('run.saturated') }}
-              </span>
-              <span v-if="row.regression?.detected" class="badge badge-error">{{ t('sites.regression') }}</span>
-              <span v-if="row.slo_met === true" class="badge badge-success">{{ t('run.sloMet') }}</span>
-              <span v-else-if="row.slo_met === false" class="badge badge-error">{{ t('run.sloMissed') }}</span>
+              <RunMarks :saturated="row.generator_saturated" :regression="row.regression?.detected" :slo-met="row.slo_met" />
             </div>
           </template>
           <template #empty>

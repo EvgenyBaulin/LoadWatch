@@ -8,6 +8,7 @@ import { sitesApi } from '@/api/endpoints'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { useToastStore } from '@/stores/toasts'
+import LabelWithHint from '@/components/LabelWithHint.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -70,7 +71,7 @@ async function addSite(): Promise<void> {
 <template>
   <form class="add-form" novalidate @submit.prevent="addSite">
     <div class="field url">
-      <label class="field-label" for="add-site-url">{{ t('sites.url') }}</label>
+      <LabelWithHint for="add-site-url" :label="t('sites.url')" :hint="t('hint.sites.url')" />
       <input
         id="add-site-url"
         ref="urlInput"
@@ -89,11 +90,11 @@ async function addSite(): Promise<void> {
         <span v-if="urlError" class="field-error">{{ urlError }}</span>
       </span>
     </div>
-    <label class="field">
-      <span class="field-label">{{ t('sites.name') }}</span>
-      <input v-model="form.name" name="form_name" class="input" type="text" maxlength="100" :placeholder="t('sites.namePlaceholder')" />
+    <div class="field">
+      <LabelWithHint for="add-site-name" :label="t('sites.name')" :hint="t('hint.sites.name')" />
+      <input id="add-site-name" v-model="form.name" name="form_name" class="input" type="text" maxlength="100" :placeholder="t('sites.namePlaceholder')" />
       <span class="msg" />
-    </label>
+    </div>
     <button type="submit" class="btn btn-primary submit" :disabled="creating">
       {{ creating ? t('common.saving') : t('sites.add') }}
     </button>
@@ -101,7 +102,6 @@ async function addSite(): Promise<void> {
   <ErrorMessage v-if="createError && !serverFields.url" :error="createError" class="mt" />
   <p class="field-hint mt">
     {{ t('sites.addHint') }}
-    <RouterLink to="/help">{{ t('sites.howItWorks') }}</RouterLink>
   </p>
 </template>
 

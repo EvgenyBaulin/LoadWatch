@@ -6,6 +6,8 @@ import { useI18n } from 'vue-i18n'
 import { RANGE_PRESETS, type RangeKey, type RangePreset } from '@/composables/useTimeRange'
 import { tk } from '@/i18n'
 import Icon from './Icon.vue'
+import HelpHint from './HelpHint.vue'
+import LabelWithHint from '@/components/LabelWithHint.vue'
 
 const props = defineProps<{ rangeKey: RangeKey; from: Date; to: Date }>()
 const emit = defineEmits<{ preset: [key: RangePreset]; custom: [from: Date, to: Date] }>()
@@ -67,6 +69,7 @@ function pick(key: RangePreset): void {
       :aria-expanded="open"
       aria-haspopup="dialog"
       :aria-label="t('timeRange.label', { range: label })"
+      :title="t('timeRange.label', { range: label })"
       @click="open = !open"
     >
       <Icon name="clock" :size="14" />
@@ -88,15 +91,15 @@ function pick(key: RangePreset): void {
         </button>
       </div>
       <form class="custom" @submit.prevent="apply">
-        <p class="field-label">{{ t('timeRange.custom') }}</p>
-        <label class="field">
-          <span class="field-hint">{{ t('timeRange.from') }}</span>
-          <input v-model="fromInput" name="from_input" class="input" type="datetime-local" :aria-invalid="invalid" />
-        </label>
-        <label class="field">
-          <span class="field-hint">{{ t('timeRange.to') }}</span>
-          <input v-model="toInput" name="to_input" class="input" type="datetime-local" :aria-invalid="invalid" />
-        </label>
+        <p class="field-label">{{ t('timeRange.custom') }} <HelpHint compact :term="t('timeRange.custom')" :text="t('hint.dashboard.rangeCustom')" /></p>
+        <div class="field">
+          <LabelWithHint for="range-from" :label="t('timeRange.from')" :hint="t('hint.dashboard.rangeFrom')" />
+          <input id="range-from" v-model="fromInput" name="from_input" class="input" type="datetime-local" :aria-invalid="invalid" />
+        </div>
+        <div class="field">
+          <LabelWithHint for="range-to" :label="t('timeRange.to')" :hint="t('hint.dashboard.rangeTo')" />
+          <input id="range-to" v-model="toInput" name="to_input" class="input" type="datetime-local" :aria-invalid="invalid" />
+        </div>
         <p v-if="invalid" class="field-error">{{ t('timeRange.invalid') }}</p>
         <button type="submit" class="btn btn-primary btn-sm">{{ t('timeRange.apply') }}</button>
       </form>

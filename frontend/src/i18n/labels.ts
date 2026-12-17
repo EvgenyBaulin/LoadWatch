@@ -16,6 +16,7 @@ import type {
 import { tk } from './index'
 
 export const ERROR_KEYS: Record<string, string> = {
+  schedule_batch_too_long: tk('errors.schedule_batch_too_long'),
   not_authenticated: tk('errors.not_authenticated'),
   invalid_credentials: tk('errors.invalid_credentials'),
   email_taken: tk('errors.email_taken'),

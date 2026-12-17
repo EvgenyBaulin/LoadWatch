@@ -14,7 +14,7 @@ LoadWatch по расписанию нагружает ваш сайт и сле
 
 ## Если вы впервые
 
-Загрузочные тесты не требуют опыта: добавьте сайт, подтвердите владение DNS-записью, выберите готовый сценарий («Быстрая проверка») и запустите его. Пошаговый путь, таблица готовых сценариев и правило пересчёта посетителей в запросы в секунду — в [docs/QUICKSTART.md](docs/QUICKSTART.md). То же самое доступно в интерфейсе на странице «Как это работает».
+Загрузочные тесты не требуют опыта: добавьте сайт, подтвердите владение DNS-записью, выберите готовый сценарий («Быстрая проверка») и запустите его. Пошаговый путь, таблица готовых сценариев и правило пересчёта посетителей в запросы в секунду — в [docs/QUICKSTART.md](docs/QUICKSTART.md).
 
 ## Возможности
 
@@ -64,6 +64,7 @@ cd frontend && npm ci && npm run dev                              # интерф
 | `REGISTRATION_MODE` | | `open` / `invite` / `closed`; для `invite` — `REGISTRATION_INVITE_CODE` |
 | `RESOURCE_PROFILE` | | `small` / `medium` / `large` — стартовые лимиты под размер VPS |
 | `MAX_RPS`, `MAX_CONCURRENCY`, `MAX_DURATION_SEC`, `MAX_BANDWIDTH_MBIT` | | Переопределяют лимиты профиля |
+| `MAX_SCHEDULE_SCENARIOS` | | Сколько сценариев можно выбрать в одном расписании (5) |
 | `ALLOW_PRIVATE_TARGETS` | | `true` только для локального демо: отключает защиту от SSRF |
 | `TELEGRAM_BOT_TOKEN` | | Бот для уведомлений в Telegram |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | | Почта для уведомлений и сводок |
@@ -75,7 +76,7 @@ cd frontend && npm ci && npm run dev                              # интерф
 uv run pytest                      # тестам нужен PostgreSQL: база с суффиксом _test
 uv run ruff check . && uv run ruff format --check .
 uv run mypy loadwatch
-cd frontend && npm run lint && npm run type-check && npm run i18n:check && npm run build
+cd frontend && npm run lint && npm run type-check && npm run i18n:check && npm run hints:check && npm run build
 ```
 
 ## Документация

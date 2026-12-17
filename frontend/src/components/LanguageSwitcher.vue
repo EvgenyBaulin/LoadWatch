@@ -28,6 +28,7 @@ function select(locale: Locale): void {
       :aria-pressed="prefs.locale === loc"
       :lang="loc"
       :title="loc === 'ru' ? t('language.ru') : t('language.en')"
+      :aria-label="loc === 'ru' ? t('language.ru') : t('language.en')"
       @click="select(loc)"
     >
       {{ loc === 'ru' ? t('language.ruShort') : t('language.enShort') }}

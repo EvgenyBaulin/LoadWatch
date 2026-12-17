@@ -44,7 +44,7 @@ function logout(): void {
       :aria-expanded="open"
       aria-haspopup="true"
       :aria-label="t('user.menu')"
-      :title="auth.user?.email"
+      :title="t('user.menu')"
       @click="open = !open"
     >
       <Icon name="user" />
@@ -98,6 +98,7 @@ function logout(): void {
   box-sizing: border-box;
   display: flex;
   width: 100%;
+  min-height: 44px;
   align-items: center;
   gap: var(--space-2);
   padding: 8px var(--space-3);
@@ -116,4 +117,5 @@ function logout(): void {
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
+
 </style>

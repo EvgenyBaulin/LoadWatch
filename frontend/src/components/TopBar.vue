@@ -2,17 +2,28 @@
 // Верхняя панель: заголовок страницы, место для элементов страницы (дашборд телепортирует
 // туда выбор сайта и времени), переключатели языка и темы, меню пользователя.
 
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { useCurrentSiteStore } from '@/stores/currentSite'
 import LanguageSwitcher from './LanguageSwitcher.vue'
 import ThemeSwitcher from './ThemeSwitcher.vue'
 import UserMenu from './UserMenu.vue'
 
 defineProps<{ title: string }>()
+
+const route = useRoute()
+const current = useCurrentSiteStore()
+// На телефоне панель навигации не показывает название сайта, поэтому оно стоит над заголовком.
+const siteName = computed(() => (route.meta.siteScope ? (current.site?.name ?? '') : ''))
 </script>
 
 <template>
   <header class="topbar">
     <div class="row">
-      <h1 class="title">{{ title }}</h1>
+      <div class="heading">
+        <p v-if="siteName" class="site-line" :title="siteName">{{ siteName }}</p>
+        <h1 class="title">{{ title }}</h1>
+      </div>
       <div class="global">
         <LanguageSwitcher />
         <ThemeSwitcher />
@@ -43,13 +54,22 @@ defineProps<{ title: string }>()
   display: contents;
 }
 
-.title {
+.heading {
   order: 0;
+  min-width: 0;
+  max-width: 40ch;
+}
+
+.title {
   font-size: var(--fs-lg);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 40ch;
+}
+
+/* Название сайта показывает только телефон; на широком экране оно в левой панели. */
+.site-line {
+  display: none;
 }
 
 .controls {
@@ -90,11 +110,24 @@ defineProps<{ title: string }>()
     z-index: 15;
   }
 
-  .title {
+  .heading {
     flex: 1 1 0;
-    min-width: 0;
     max-width: none;
+  }
+
+  .title {
     font-size: var(--fs-md);
+  }
+
+  .site-line {
+    display: block;
+    margin: 0;
+    font-size: var(--fs-sm);
+    line-height: 1.2;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .global {

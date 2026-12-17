@@ -115,7 +115,9 @@ def tick(
     while time.monotonic() < deadline and (max_runs is None or len(report.executed) < max_runs):
         with factory() as session:
             run = RunRepository(session).claim_next(
-                max_running=settings.max_global_concurrent_runs, now=utcnow()
+                max_running=settings.max_global_concurrent_runs,
+                now=utcnow(),
+                site_cooldown_sec=settings.site_cooldown_sec,
             )
             session.commit()
             if run is None:

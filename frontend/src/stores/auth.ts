@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 import { ApiError, tokenStorage } from '@/api/client'
 import { authApi } from '@/api/endpoints'
 import type { AuthResponse, PreferencesUpdate, UserOut } from '@/api/types'
+import { useCurrentSiteStore } from './currentSite'
 import { usePreferencesStore } from './preferences'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -68,7 +69,7 @@ export const useAuthStore = defineStore('auth', () => {
     tokenStorage.clear()
     token.value = null
     user.value = null
-    usePreferencesStore().forgetSite()
+    useCurrentSiteStore().clear()
   }
 
   return { user, token, isAuthenticated, init, login, register, logout, updatePreferences }

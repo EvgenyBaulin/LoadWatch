@@ -59,27 +59,15 @@ const patterns = [
 // быть в обеих локалях, а любой другой ключ в этих поддеревьях считается неиспользуемым.
 const TEMPLATE_IDS = ['quick_check', 'normal_day', 'gradual_growth', 'find_ceiling', 'login_flow', 'api_health']
 const TEMPLATES_NEED_EDITING = ['login_flow', 'api_health']
-const GLOSSARY_IDS = ['rps', 'p50', 'p95', 'p99', 'errorRate', 'apdex', 'slo', 'ceiling', 'regression', 'ttfb', 'timings', 'saturated']
-const STEP_IDS = ['add', 'verify', 'pick', 'run', 'schedule']
-const LIMIT_IDS = ['unverified', 'internal', 'limits', 'cooldown']
-const LOAD_SHAPE_IDS = ['constant', 'ramp_up', 'step']
 
 /** Полный список динамических ключей; место использования указано рядом. */
 function expectedDynamicKeys() {
   const keys = []
-  // TemplatePicker, ScenarioEditorView, HelpView
+  // TemplatePicker, ScenarioEditorView
   for (const id of TEMPLATE_IDS) {
     keys.push(`templates.${id}.name`, `templates.${id}.description`)
     if (TEMPLATES_NEED_EDITING.includes(id)) keys.push(`templates.${id}.editNote`)
   }
-  // HelpView, DashboardView: help.glossary.${term}.name|text
-  for (const term of GLOSSARY_IDS) keys.push(`help.glossary.${term}.name`, `help.glossary.${term}.text`)
-  // HelpView: help.page.steps.${step}.title|text
-  for (const step of STEP_IDS) keys.push(`help.page.steps.${step}.title`, `help.page.steps.${step}.text`)
-  // HelpView: help.page.limits.${item}
-  for (const item of LIMIT_IDS) keys.push(`help.page.limits.${item}`)
-  // HelpView, ScenarioEditorView: help.shapes.${type}.text|when
-  for (const shape of LOAD_SHAPE_IDS) keys.push(`help.shapes.${shape}.text`, `help.shapes.${shape}.when`)
   return keys
 }
 const dynamicKeys = new Set(expectedDynamicKeys())

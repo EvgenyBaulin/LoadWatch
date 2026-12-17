@@ -155,6 +155,14 @@ class InvalidScheduleError(AppError):
     message = "Invalid schedule"
 
 
+class ScheduleBatchTooLongError(AppError):
+    """Последовательность тестов с паузами не помещается между запусками."""
+
+    code = "schedule_batch_too_long"
+    status_code = 422
+    message = "Scheduled tests and cooldowns must fit within the schedule interval"
+
+
 class RunInProgressError(AppError):
     """У сайта уже есть запуск в очереди или в работе."""
 

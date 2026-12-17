@@ -10,6 +10,8 @@ declare module 'vue-router' {
     titleKey?: string
     /** Страница для гостей (вход, регистрация). */
     guest?: boolean
+    /** Страница относится к конкретному сайту: на телефоне над заголовком показывается его название. */
+    siteScope?: boolean
   }
 }
 
@@ -39,49 +41,43 @@ export const router = createRouter({
       path: '/sites/:siteId',
       name: 'site',
       component: () => import('@/views/SiteView.vue'),
-      meta: { titleKey: tk('pages.site') },
+      meta: { siteScope: true, titleKey: tk('pages.site') },
     },
     {
       path: '/sites/:siteId/dashboard',
       name: 'dashboard',
       component: () => import('@/views/DashboardView.vue'),
-      meta: { titleKey: tk('pages.dashboard') },
+      meta: { siteScope: true, titleKey: tk('pages.dashboard') },
     },
     {
       path: '/sites/:siteId/runs',
       name: 'runs',
       component: () => import('@/views/RunsView.vue'),
-      meta: { titleKey: tk('pages.runs') },
+      meta: { siteScope: true, titleKey: tk('pages.runs') },
     },
     {
       path: '/sites/:siteId/scenarios/new',
       name: 'scenario-new',
       component: () => import('@/views/ScenarioEditorView.vue'),
-      meta: { titleKey: tk('pages.scenarioNew') },
+      meta: { siteScope: true, titleKey: tk('pages.scenarioNew') },
     },
     {
       path: '/scenarios/:scenarioId/edit',
       name: 'scenario-edit',
       component: () => import('@/views/ScenarioEditorView.vue'),
-      meta: { titleKey: tk('pages.scenarioEdit') },
+      meta: { siteScope: true, titleKey: tk('pages.scenarioEdit') },
     },
     {
       path: '/runs/:runId',
       name: 'run',
       component: () => import('@/views/RunView.vue'),
-      meta: { titleKey: tk('pages.run') },
+      meta: { siteScope: true, titleKey: tk('pages.run') },
     },
     {
       path: '/channels',
       name: 'channels',
       component: () => import('@/views/ChannelsView.vue'),
       meta: { titleKey: tk('pages.channels') },
-    },
-    {
-      path: '/help',
-      name: 'help',
-      component: () => import('@/views/HelpView.vue'),
-      meta: { titleKey: tk('pages.help') },
     },
     {
       path: '/:pathMatch(.*)*',

@@ -342,6 +342,8 @@ if [[ -n $DEMO_DOMAIN ]]; then
     install_site "$SRC/nginx-demo.conf" demo.example.com "$DEMO_DOMAIN" "$DEMO_SITE"
     # Демо-цель доступна снаружи только через Nginx (HTTPS, публичный адрес), поэтому
     # LoadWatch тестирует её с ALLOW_PRIVATE_TARGETS=false и её можно держать включённой.
+    # Юнит с [Install]: enable ставит симлинк в multi-user.target.wants (автозапуск
+    # после перезагрузки), а deploy.sh по статусу enabled решает, перезапускать ли демо.
     systemctl enable --quiet demo-target.service
     if [[ -x $APP_DIR/.venv/bin/python ]]; then
         systemctl restart demo-target.service

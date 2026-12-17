@@ -21,9 +21,13 @@ import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
 import { useResource } from '@/composables/useResource'
 import { tk } from '@/i18n'
-import { RUN_SOURCE_KEYS, STOP_REASON_KEYS } from '@/i18n/labels'
+import { STOP_REASON_KEYS } from '@/i18n/labels'
+import { useCurrentSiteStore } from '@/stores/currentSite'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useToastStore } from '@/stores/toasts'
+import HelpHint from '@/components/HelpHint.vue'
+import HintBadge from '@/components/HintBadge.vue'
+import RunSourceLabel from '@/components/RunSourceLabel.vue'
 
 const POLL_MS = 3000
 
@@ -33,13 +37,14 @@ const fmt = useFormat()
 const { errorText, codeText } = useErrorText()
 const palette = useChartTheme()
 const prefs = usePreferencesStore()
+const currentSite = useCurrentSiteStore()
 const toasts = useToastStore()
 const runId = String(route.params.runId)
 
 const run = useResource(() => runsApi.get(runId))
 watch(
   () => run.data.value?.site_id,
-  (id) => prefs.rememberSite(id),
+  (id) => currentSite.remember(id),
   { immediate: true },
 )
 const scenario = ref<ScenarioOut | null>(null)
@@ -89,14 +94,14 @@ const stats = computed(() => {
   const s = summary.value
   const m = run.data.value?.metrics
   return [
-    { title: t('stat.requests'), help: '', value: fmt.num(s?.requests ?? m?.requests, 0) },
-    { title: t('stat.rps'), help: t('help.glossary.rps.text'), value: fmt.rps(s?.rps ?? m?.rps) },
-    { title: t('stat.errorRate'), help: t('help.glossary.errorRate.text'), value: fmt.percent(s?.error_rate ?? m?.error_rate) },
-    { title: t('stat.p50'), help: t('help.glossary.p50.text'), value: fmt.ms(s?.latency_ms.p50 ?? m?.latency_p50_ms) },
-    { title: t('stat.p95'), help: t('help.glossary.p95.text'), value: fmt.ms(s?.latency_ms.p95 ?? m?.latency_p95_ms) },
-    { title: t('stat.p99'), help: t('help.glossary.p99.text'), value: fmt.ms(s?.latency_ms.p99 ?? m?.latency_p99_ms) },
-    { title: t('stat.apdex'), help: t('help.glossary.apdex.text'), value: s?.apdex === null || s?.apdex === undefined ? fmt.dash.value : fmt.num(s.apdex, 2) },
-    { title: t('stat.duration'), help: '', value: fmt.seconds(s?.duration_sec) },
+    { title: t('stat.requests'), help: t('hint.run.requests'), value: fmt.num(s?.requests ?? m?.requests, 0) },
+    { title: t('stat.rps'), help: t('hint.stat.rps'), value: fmt.rps(s?.rps ?? m?.rps) },
+    { title: t('stat.errorRate'), help: t('hint.stat.errorRate'), value: fmt.percent(s?.error_rate ?? m?.error_rate) },
+    { title: t('stat.p50'), help: t('hint.stat.p50'), value: fmt.ms(s?.latency_ms.p50 ?? m?.latency_p50_ms) },
+    { title: t('stat.p95'), help: t('hint.stat.p95'), value: fmt.ms(s?.latency_ms.p95 ?? m?.latency_p95_ms) },
+    { title: t('stat.p99'), help: t('hint.stat.p99'), value: fmt.ms(s?.latency_ms.p99 ?? m?.latency_p99_ms) },
+    { title: t('stat.apdex'), help: t('hint.stat.apdex'), value: s?.apdex === null || s?.apdex === undefined ? fmt.dash.value : fmt.num(s.apdex, 2) },
+    { title: t('stat.duration'), help: t('hint.runs.duration'), value: fmt.seconds(s?.duration_sec) },
   ]
 })
 
@@ -144,12 +149,12 @@ const rpsSeries = computed<SeriesDef[]>(() => [
 ])
 
 const TIMING_ROWS = [
-  { key: 'dns_ms', label: tk('charts.timing.dns') },
-  { key: 'connect_ms', label: tk('charts.timing.connect') },
-  { key: 'tls_ms', label: tk('charts.timing.tls') },
-  { key: 'ttfb_ms', label: tk('charts.timing.ttfb') },
-  { key: 'transfer_ms', label: tk('charts.timing.transfer') },
-  { key: 'ttfb_p95_ms', label: tk('charts.timing.ttfbP95') },
+  { key: 'dns_ms', label: tk('charts.timing.dns'), hint: tk('hint.timing.dns') },
+  { key: 'connect_ms', label: tk('charts.timing.connect'), hint: tk('hint.timing.connect') },
+  { key: 'tls_ms', label: tk('charts.timing.tls'), hint: tk('hint.timing.tls') },
+  { key: 'ttfb_ms', label: tk('charts.timing.ttfb'), hint: tk('hint.timing.ttfb') },
+  { key: 'transfer_ms', label: tk('charts.timing.transfer'), hint: tk('hint.timing.transfer') },
+  { key: 'ttfb_p95_ms', label: tk('charts.timing.ttfbP95'), hint: tk('hint.timing.ttfbP95') },
 ] as const
 
 const statusCodes = computed(() =>
@@ -193,23 +198,40 @@ const sloVerdict = computed(() => {
         <div class="stack-sm">
           <div class="row">
             <StatusBadge kind="run" :status="run.data.value.status" />
-            <span class="badge badge-neutral">{{ t(RUN_SOURCE_KEYS[run.data.value.source]) }}</span>
+            <RunSourceLabel :source="run.data.value.source" badge />
             <strong v-if="run.data.value.label">{{ run.data.value.label }}</strong>
-            <span v-if="run.data.value.cancel_requested && active" class="badge badge-warning">{{ t('run.cancelRequested') }}</span>
+            <HintBadge
+              v-if="run.data.value.cancel_requested && active"
+              tone="warning"
+              :label="t('run.cancelRequested')"
+              :hint="t('hint.run.cancelRequested')"
+            />
           </div>
           <dl class="dl">
-            <dt>{{ t('run.scenario') }}</dt>
+            <dt>{{ t('run.scenario') }} <HelpHint compact :term="t('run.scenario')" :text="t('hint.runs.scenario')" /></dt>
             <dd>
               <RouterLink v-if="scenario" :to="`/scenarios/${scenario.id}/edit`">{{ scenario.name }}</RouterLink>
               <span v-else class="muted">{{ fmt.dash.value }}</span>
             </dd>
-            <dt>{{ t('run.queuedAt') }}</dt>
+            <dt>
+              {{ t('run.queuedAt') }}
+              <HelpHint compact :term="t('run.queuedAt')" :text="t('hint.run.queuedAt')" />
+            </dt>
             <dd class="num">{{ fmt.dateTime(run.data.value.queued_at) }}</dd>
-            <dt>{{ t('run.startedAt') }}</dt>
+            <dt>
+              {{ t('run.startedAt') }}
+              <HelpHint compact :term="t('run.startedAt')" :text="t('hint.run.startedAt')" />
+            </dt>
             <dd class="num">{{ fmt.dateTime(run.data.value.started_at) }}</dd>
-            <dt>{{ t('run.finishedAt') }}</dt>
+            <dt>
+              {{ t('run.finishedAt') }}
+              <HelpHint compact :term="t('run.finishedAt')" :text="t('hint.run.finishedAt')" />
+            </dt>
             <dd class="num">{{ fmt.dateTime(run.data.value.finished_at) }}</dd>
-            <dt v-if="stopReason">{{ t('run.stopReasonLabel') }}</dt>
+            <dt v-if="stopReason">
+              {{ t('run.stopReasonLabel') }}
+              <HelpHint compact :term="t('run.stopReasonLabel')" :text="t('hint.run.stopReason')" />
+            </dt>
             <dd v-if="stopReason">{{ stopReason }}</dd>
           </dl>
         </div>
@@ -238,16 +260,22 @@ const sloVerdict = computed(() => {
         </div>
 
         <div class="panel-grid">
-          <Panel :title="t('run.sloTitle')" class="span-6">
+          <Panel :title="t('run.sloTitle')" :hint="t('hint.run.slo')" class="span-6">
             <div class="callout" :class="`callout-${sloVerdict.tone}`">{{ sloVerdict.text }}</div>
             <dl v-if="scenario" class="dl mt">
-              <dt>{{ t('run.goalP95') }}</dt>
+              <dt>
+                {{ t('run.goalP95') }}
+                <HelpHint compact :term="t('run.goalP95')" :text="t('hint.run.goalP95')" />
+              </dt>
               <dd>{{ scenario.slo_p95_ms === null ? fmt.dash.value : fmt.ms(scenario.slo_p95_ms) }}</dd>
-              <dt>{{ t('run.goalErrors') }}</dt>
+              <dt>
+                {{ t('run.goalErrors') }}
+                <HelpHint compact :term="t('run.goalErrors')" :text="t('hint.run.goalErrors')" />
+              </dt>
               <dd>{{ scenario.slo_max_error_rate === null ? fmt.dash.value : fmt.percent(scenario.slo_max_error_rate) }}</dd>
             </dl>
           </Panel>
-          <Panel :title="t('regression.title')" class="span-6">
+          <Panel :title="t('regression.title')" :hint="t('hint.run.regression')" class="span-6">
             <RegressionFindings v-if="run.data.value.regression?.detected" :regression="run.data.value.regression" compact />
             <p v-else-if="run.data.value.regression" class="small muted">
               {{ t('regression.none', { n: run.data.value.regression.baseline_runs }, run.data.value.regression.baseline_runs) }}
@@ -257,11 +285,11 @@ const sloVerdict = computed(() => {
         </div>
 
         <div class="panel-grid">
-          <Panel :title="t('charts.p95OverTime')" class="span-6">
+          <Panel :title="t('charts.p95OverTime')" :hint="t('hint.run.p95OverTime')" class="span-6">
             <EmptyState v-if="!series.length" :title="t('dashboard.noData')" compact />
             <MetricChart v-else x-type="linear" :series="p95Series" :x-format="secFormat" :y-format="msFormat" :label="t('charts.p95OverTime')" />
           </Panel>
-          <Panel :title="t('charts.rpsErrorsOverTime')" class="span-6">
+          <Panel :title="t('charts.rpsErrorsOverTime')" :hint="t('hint.run.rpsOverTime')" class="span-6">
             <EmptyState v-if="!series.length" :title="t('dashboard.noData')" compact />
             <MetricChart
               v-else
@@ -276,21 +304,45 @@ const sloVerdict = computed(() => {
           </Panel>
         </div>
 
-        <Panel :title="t('run.stepsTitle')" flush>
+        <Panel :title="t('run.stepsTitle')" :hint="t('hint.run.steps')" flush>
           <EmptyState v-if="!summary.steps?.length" :title="t('dashboard.noData')" compact />
           <div v-else class="table-wrap">
             <table class="table">
               <caption class="sr-only">{{ t('run.stepsTitle') }}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{{ t('run.step') }}</th>
-                  <th scope="col" class="num">{{ t('stat.requests') }}</th>
-                  <th scope="col" class="num">{{ t('stat.rps') }}</th>
-                  <th scope="col" class="num">{{ t('stat.errorRate') }}</th>
-                  <th scope="col" class="num">{{ t('stat.p50') }}</th>
-                  <th scope="col" class="num">{{ t('stat.p95') }}</th>
-                  <th scope="col" class="num">{{ t('stat.p99') }}</th>
-                  <th scope="col" class="num">{{ t('charts.timing.ttfb') }}</th>
+                  <th scope="col">
+                    {{ t('run.step') }}
+                    <HelpHint compact :term="t('run.step')" :text="t('hint.run.step')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('stat.requests') }}
+                    <HelpHint compact :term="t('stat.requests')" :text="t('hint.run.requests')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('stat.rps') }}
+                    <HelpHint compact :term="t('stat.rps')" :text="t('hint.stat.rps')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('stat.errorRate') }}
+                    <HelpHint compact :term="t('stat.errorRate')" :text="t('hint.stat.errorRate')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('stat.p50') }}
+                    <HelpHint compact :term="t('stat.p50')" :text="t('hint.stat.p50')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('stat.p95') }}
+                    <HelpHint compact :term="t('stat.p95')" :text="t('hint.stat.p95')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('stat.p99') }}
+                    <HelpHint compact :term="t('stat.p99')" :text="t('hint.stat.p99')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('charts.timing.ttfb') }}
+                    <HelpHint compact :term="t('charts.timing.ttfb')" :text="t('hint.stat.ttfb')" />
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -310,14 +362,20 @@ const sloVerdict = computed(() => {
         </Panel>
 
         <div class="panel-grid">
-          <Panel :title="t('run.errorsTitle')" class="span-4" flush>
+          <Panel :title="t('run.errorsTitle')" :hint="t('hint.run.errors')" class="span-4" flush>
             <EmptyState v-if="!summary.errors_top.length" :title="t('run.noErrors')" compact />
             <table v-else class="table">
               <caption class="sr-only">{{ t('run.errorsTitle') }}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{{ t('run.errorType') }}</th>
-                  <th scope="col" class="num">{{ t('run.count') }}</th>
+                  <th scope="col">
+                    {{ t('run.errorType') }}
+                    <HelpHint compact :term="t('run.errorType')" :text="t('hint.run.errorType')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('run.count') }}
+                    <HelpHint compact :term="t('run.count')" :text="t('hint.run.count')" />
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -328,15 +386,24 @@ const sloVerdict = computed(() => {
               </tbody>
             </table>
           </Panel>
-          <Panel :title="t('run.codesTitle')" class="span-4" flush>
+          <Panel :title="t('run.codesTitle')" :hint="t('hint.run.codes')" class="span-4" flush>
             <EmptyState v-if="!statusCodes.length" :title="t('dashboard.noData')" compact />
             <table v-else class="table">
               <caption class="sr-only">{{ t('run.codesTitle') }}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{{ t('run.code') }}</th>
-                  <th scope="col" class="num">{{ t('run.count') }}</th>
-                  <th scope="col" class="num">{{ t('run.share') }}</th>
+                  <th scope="col">
+                    {{ t('run.code') }}
+                    <HelpHint compact :term="t('run.code')" :text="t('hint.run.code')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('run.count') }}
+                    <HelpHint compact :term="t('run.count')" :text="t('hint.run.count')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('run.share') }}
+                    <HelpHint compact :term="t('run.share')" :text="t('hint.run.share')" />
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -348,12 +415,15 @@ const sloVerdict = computed(() => {
               </tbody>
             </table>
           </Panel>
-          <Panel :title="t('charts.timingsTitle')" class="span-4" flush>
+          <Panel :title="t('charts.timingsTitle')" :hint="t('hint.run.timings')" class="span-4" flush>
             <table class="table">
               <caption class="sr-only">{{ t('charts.timingsTitle') }}</caption>
               <tbody>
                 <tr v-for="row in TIMING_ROWS" :key="row.key">
-                  <th scope="row">{{ t(row.label) }}</th>
+                  <th scope="row">
+                    {{ t(row.label) }}
+                    <HelpHint compact :term="t(row.label)" :text="t(row.hint)" />
+                  </th>
                   <td class="num">{{ fmt.ms(summary.timings[row.key]) }}</td>
                 </tr>
               </tbody>
@@ -361,10 +431,10 @@ const sloVerdict = computed(() => {
           </Panel>
         </div>
 
-        <Panel v-if="stepLoad" :title="t('charts.stepLoadTitle')" flush>
+        <Panel v-if="stepLoad" :title="t('charts.stepLoadTitle')" :hint="t('hint.run.stepLoad')" flush>
           <template #actions>
             <span class="small">
-              {{ t('stat.ceiling') }}:
+              {{ t('stat.ceiling') }} <HelpHint compact :term="t('stat.ceiling')" :text="t('hint.stat.ceiling')" />:
               <strong>{{ stepLoad.ceiling_rps === null ? fmt.dash.value : stepLoad.ceiling_is_lower_bound ? t('stat.atLeast', { value: fmt.rps(roundRps(stepLoad.ceiling_rps)) }) : fmt.rps(roundRps(stepLoad.ceiling_rps)) }}</strong>
               — {{ STOP_REASON_KEYS[stepLoad.reason] ? t(STOP_REASON_KEYS[stepLoad.reason] ?? '') : stepLoad.reason }}
             </span>
@@ -374,12 +444,30 @@ const sloVerdict = computed(() => {
               <caption class="sr-only">{{ t('charts.stepLoadTitle') }}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{{ t('run.loadStep') }}</th>
-                  <th scope="col" class="num">{{ t('charts.targetRps') }}</th>
-                  <th scope="col" class="num">{{ t('charts.achievedRps') }}</th>
-                  <th scope="col" class="num">{{ t('stat.errorRate') }}</th>
-                  <th scope="col" class="num">{{ t('stat.p95') }}</th>
-                  <th scope="col">{{ t('run.stepResult') }}</th>
+                  <th scope="col">
+                    {{ t('run.loadStep') }}
+                    <HelpHint compact :term="t('run.loadStep')" :text="t('hint.run.loadStep')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('charts.targetRps') }}
+                    <HelpHint compact :term="t('charts.targetRps')" :text="t('hint.run.targetRps')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('charts.achievedRps') }}
+                    <HelpHint compact :term="t('charts.achievedRps')" :text="t('hint.run.achievedRps')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('stat.errorRate') }}
+                    <HelpHint compact :term="t('stat.errorRate')" :text="t('hint.stat.errorRate')" />
+                  </th>
+                  <th scope="col" class="num">
+                    {{ t('stat.p95') }}
+                    <HelpHint compact :term="t('stat.p95')" :text="t('hint.stat.p95')" />
+                  </th>
+                  <th scope="col">
+                    {{ t('run.stepResult') }}
+                    <HelpHint compact :term="t('run.stepResult')" :text="t('hint.run.stepResult')" />
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -390,9 +478,7 @@ const sloVerdict = computed(() => {
                   <td class="num">{{ fmt.percent(st.error_rate) }}</td>
                   <td class="num">{{ fmt.ms(st.p95_ms) }}</td>
                   <td>
-                    <span class="badge" :class="st.passed ? 'badge-success' : 'badge-error'">
-                      {{ st.passed ? t('run.stepPassed') : t('run.stepFailed') }}
-                    </span>
+                    <HintBadge :tone="st.passed ? 'success' : 'error'" :label="st.passed ? t('run.stepPassed') : t('run.stepFailed')" :hint="st.passed ? t('hint.run.stepPassed') : t('hint.run.stepFailed')" />
                   </td>
                 </tr>
               </tbody>

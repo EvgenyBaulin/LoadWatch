@@ -33,7 +33,10 @@ import { useResource } from '@/composables/useResource'
 import { REFRESH_MS, REFRESH_OPTIONS, type RefreshKey, useTimeRange } from '@/composables/useTimeRange'
 import { tk } from '@/i18n'
 import { deriveHealth, ERROR_GUIDE_WARN } from '@/utils/siteHealth'
-import { ALERT_TYPE_KEYS, RUN_SOURCE_KEYS } from '@/i18n/labels'
+import { ALERT_TYPE_KEYS } from '@/i18n/labels'
+import HelpHint from '@/components/HelpHint.vue'
+import RunMarks from '@/components/RunMarks.vue'
+import RunSourceLabel from '@/components/RunSourceLabel.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -217,7 +220,7 @@ const stats = computed(() => {
   return [
     {
       title: t('stat.p95'),
-      help: t('help.glossary.p95.text'),
+      help: t('hint.stat.p95'),
       value: fmt.ms(m?.latency_p95_ms),
       level: h.p95,
       hint: sloP95.value !== null ? t('stat.sloTarget', { value: fmt.ms(sloP95.value) }) : t('stat.noSlo'),
@@ -225,7 +228,7 @@ const stats = computed(() => {
     },
     {
       title: t('stat.errorRate'),
-      help: t('help.glossary.errorRate.text'),
+      help: t('hint.stat.errorRate'),
       value: fmt.percent(m?.error_rate),
       level: h.error,
       hint: lastIsStepLoad.value
@@ -237,7 +240,7 @@ const stats = computed(() => {
     },
     {
       title: t('stat.rps'),
-      help: t('help.glossary.rps.text'),
+      help: t('hint.stat.rps'),
       value: fmt.rps(m?.rps),
       level: 'neutral' as StatLevel,
       hint: m ? t('stat.requestsCount', { n: fmt.num(m.requests, 0) }) : '',
@@ -245,7 +248,7 @@ const stats = computed(() => {
     },
     {
       title: t('stat.apdex'),
-      help: t('help.glossary.apdex.text'),
+      help: t('hint.stat.apdex'),
       value: m?.apdex === null || m?.apdex === undefined ? fmt.dash.value : fmt.num(m.apdex, 2),
       level: h.apdex,
       hint: scenario.value ? t('stat.apdexT', { value: fmt.ms(scenario.value.apdex_t_ms) }) : '',
@@ -253,7 +256,7 @@ const stats = computed(() => {
     },
     {
       title: t('stat.sloPct'),
-      help: t('help.glossary.slo.text'),
+      help: t('hint.stat.slo'),
       value: fmt.percentValue(s?.slo_met_pct),
       level: h.sloPct,
       hint: s
@@ -265,7 +268,7 @@ const stats = computed(() => {
     },
     {
       title: t('stat.ceiling'),
-      help: t('help.glossary.ceiling.text'),
+      help: t('hint.stat.ceiling'),
       value:
         ceiling === null
           ? fmt.dash.value
@@ -376,11 +379,11 @@ const codeSeries = computed<SeriesDef[]>(() => {
 })
 
 const TIMING_PARTS = [
-  { key: 'dns_ms', label: tk('charts.timing.dns'), color: 0 },
-  { key: 'connect_ms', label: tk('charts.timing.connect'), color: 5 },
-  { key: 'tls_ms', label: tk('charts.timing.tls'), color: 3 },
-  { key: 'ttfb_ms', label: tk('charts.timing.ttfb'), color: 1 },
-  { key: 'transfer_ms', label: tk('charts.timing.transfer'), color: 2 },
+  { key: 'dns_ms', label: tk('charts.timing.dns'), hint: tk('hint.timing.dns'), color: 0 },
+  { key: 'connect_ms', label: tk('charts.timing.connect'), hint: tk('hint.timing.connect'), color: 5 },
+  { key: 'tls_ms', label: tk('charts.timing.tls'), hint: tk('hint.timing.tls'), color: 3 },
+  { key: 'ttfb_ms', label: tk('charts.timing.ttfb'), hint: tk('hint.timing.ttfb'), color: 1 },
+  { key: 'transfer_ms', label: tk('charts.timing.transfer'), hint: tk('hint.timing.transfer'), color: 2 },
 ] as const
 
 const timingSeries = computed<SeriesDef[]>(() =>
@@ -462,7 +465,7 @@ function alertRegression(alert: AlertOut) {
 <template>
   <Teleport to="#topbar-controls" defer>
     <label class="sr-only" for="site-select">{{ t('dashboard.site') }}</label>
-    <select id="site-select" name="site" class="select site-select" :value="siteId" @change="switchSite">
+    <select id="site-select" name="site" class="select site-select" :value="siteId" :title="t('dashboard.site')" :aria-label="t('dashboard.site')" @change="switchSite">
       <option v-if="!sites.data.value" :value="siteId">{{ site.data.value?.name ?? t('common.loading') }}</option>
       <option v-for="s in sites.data.value?.items ?? []" :key="s.id" :value="s.id">{{ s.name }}</option>
     </select>
@@ -490,6 +493,7 @@ function alertRegression(alert: AlertOut) {
       class="select refresh-select"
       :value="tr.refreshKey.value"
       :title="t('refresh.label')"
+      :aria-label="t('refresh.label')"
       @change="tr.setRefresh(($event.target as HTMLSelectElement).value as RefreshKey)"
     >
       <option v-for="key in REFRESH_OPTIONS" :key="key" :value="key">{{ t(REFRESH_KEYS[key]) }}</option>
@@ -551,7 +555,7 @@ function alertRegression(alert: AlertOut) {
     />
 
     <div class="panel-grid">
-      <Panel :title="t('charts.latencyTitle')" class="span-6">
+      <Panel :title="t('charts.latencyTitle')" :hint="t('hint.dashboard.latency')" class="span-6">
         <Skeleton v-if="loading && !metrics" :height="220" />
         <EmptyState v-else-if="!hasData" :title="t('dashboard.noData')" :text="t('dashboard.noDataText')" compact />
         <MetricChart
@@ -564,7 +568,7 @@ function alertRegression(alert: AlertOut) {
           :label="t('charts.latencyTitle')"
         />
       </Panel>
-      <Panel :title="t('charts.rpsTitle')" class="span-6">
+      <Panel :title="t('charts.rpsTitle')" :hint="t('hint.dashboard.rps')" class="span-6">
         <Skeleton v-if="loading && !metrics" :height="220" />
         <EmptyState v-else-if="!hasData" :title="t('dashboard.noData')" compact />
         <MetricChart
@@ -578,7 +582,7 @@ function alertRegression(alert: AlertOut) {
           :label="t('charts.rpsTitle')"
         />
       </Panel>
-      <Panel :title="t('charts.codesTitle')" class="span-6">
+      <Panel :title="t('charts.codesTitle')" :hint="t('hint.dashboard.codes')" class="span-6">
         <Skeleton v-if="loading && !metrics" :height="220" />
         <EmptyState v-else-if="!hasData" :title="t('dashboard.noData')" compact />
         <MetricChart
@@ -593,7 +597,7 @@ function alertRegression(alert: AlertOut) {
           :label="t('charts.codesTitle')"
         />
       </Panel>
-      <Panel :title="t('charts.timingsTitle')" :description="t('charts.timingsHint')" class="span-6">
+      <Panel :title="t('charts.timingsTitle')" :hint="t('hint.stat.timings')" :description="t('charts.timingsHint')" class="span-6">
         <Skeleton v-if="loading && !metrics" :height="220" />
         <EmptyState v-else-if="!hasData" :title="t('dashboard.noData')" compact />
         <MetricChart
@@ -607,8 +611,12 @@ function alertRegression(alert: AlertOut) {
           :y-format="msFormat"
           :label="t('charts.timingsTitle')"
         />
+        <div class="row small">
+          <span v-for="part in TIMING_PARTS" :key="part.key">{{ t(part.label) }} <HelpHint compact :term="t(part.label)" :text="t(part.hint)" /></span>
+        </div>
       </Panel>
       <div v-if="marks.length" class="span-12 marks-legend small muted" :aria-label="t('charts.marksLegend')">
+        <HelpHint compact :term="t('charts.marksLegend')" :text="t('hint.dashboard.marks')" />
         <span class="legend-item"><span class="swatch deploy" />{{ t('charts.markDeploy') }}</span>
         <span class="legend-item"><span class="swatch comment" />{{ t('charts.markComment') }}</span>
         <span class="legend-item"><span class="swatch regression" />{{ t('charts.markRegression') }}</span>
@@ -617,7 +625,7 @@ function alertRegression(alert: AlertOut) {
           <li v-for="a in annotations" :key="a.id">{{ fmt.dateTimeShort(a.at) }} — {{ a.label }}</li>
         </ul>
       </div>
-      <Panel :title="t('charts.stepsTitle')" :description="lastRun ? t('charts.fromLastRun') : undefined" class="span-6">
+      <Panel :title="t('charts.stepsTitle')" :hint="t('hint.dashboard.steps')" :description="lastRun ? t('charts.fromLastRun') : undefined" class="span-6">
         <Skeleton v-if="loading && !summary" :height="220" />
         <EmptyState v-else-if="!steps.length" :title="t('dashboard.noData')" compact />
         <MetricChart
@@ -630,7 +638,7 @@ function alertRegression(alert: AlertOut) {
           :label="t('charts.stepsTitle')"
         />
       </Panel>
-      <Panel :title="t('charts.stepLoadTitle')" class="span-6">
+      <Panel :title="t('charts.stepLoadTitle')" :hint="t('hint.dashboard.stepLoad')" class="span-6">
         <template v-if="stepRun" #actions>
           <RouterLink :to="`/runs/${stepRun.id}`" class="small">{{ fmt.dateTimeShort(stepRun.started_at) }}</RouterLink>
         </template>
@@ -654,7 +662,7 @@ function alertRegression(alert: AlertOut) {
         </template>
       </Panel>
 
-      <Panel :title="t('dashboard.recentRuns')" class="span-12" flush>
+      <Panel :title="t('dashboard.recentRuns')" :hint="t('hint.dashboard.recentRuns')" class="span-12" flush>
         <template #actions>
           <RouterLink :to="`/sites/${siteId}/runs`" class="btn btn-sm">{{ t('dashboard.allRuns') }}</RouterLink>
         </template>
@@ -667,29 +675,42 @@ function alertRegression(alert: AlertOut) {
             <caption class="sr-only">{{ t('dashboard.recentRuns') }}</caption>
             <thead>
               <tr>
-                <th scope="col">{{ t('runs.columns.started') }}</th>
-                <th scope="col">{{ t('runs.columns.source') }}</th>
-                <th scope="col" class="num">{{ t('runs.columns.p95') }}</th>
-                <th scope="col" class="num">{{ t('runs.columns.rps') }}</th>
-                <th scope="col" class="num">{{ t('runs.columns.errorRate') }}</th>
-                <th scope="col">{{ t('runs.columns.flags') }}</th>
+                <th scope="col">
+                  {{ t('runs.columns.started') }}
+                  <HelpHint compact :term="t('runs.columns.started')" :text="t('hint.runs.started')" />
+                </th>
+                <th scope="col">
+                  {{ t('runs.columns.source') }}
+                  <HelpHint compact :term="t('runs.columns.source')" :text="t('hint.runs.source')" />
+                </th>
+                <th scope="col" class="num">
+                  {{ t('runs.columns.p95') }}
+                  <HelpHint compact :term="t('runs.columns.p95')" :text="t('hint.runs.p95')" />
+                </th>
+                <th scope="col" class="num">
+                  {{ t('runs.columns.rps') }}
+                  <HelpHint compact :term="t('runs.columns.rps')" :text="t('hint.runs.rps')" />
+                </th>
+                <th scope="col" class="num">
+                  {{ t('runs.columns.errorRate') }}
+                  <HelpHint compact :term="t('runs.columns.errorRate')" :text="t('hint.runs.errorRate')" />
+                </th>
+                <th scope="col">
+                  {{ t('runs.columns.flags') }}
+                  <HelpHint compact :term="t('runs.columns.flags')" :text="t('hint.runs.flags')" />
+                </th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="p in recentRuns" :key="p.run_id">
                 <td><RouterLink :to="`/runs/${p.run_id}`">{{ fmt.dateTime(p.started_at) }}</RouterLink></td>
-                <td>{{ t(RUN_SOURCE_KEYS[p.source]) }}<span v-if="p.label" class="muted">, {{ p.label }}</span></td>
+                <td><RunSourceLabel :source="p.source" /><span v-if="p.label" class="muted">, {{ p.label }}</span></td>
                 <td class="num">{{ fmt.ms(p.latency_p95_ms) }}</td>
                 <td class="num">{{ fmt.rps(p.rps) }}</td>
                 <td class="num">{{ fmt.percent(p.error_rate) }}</td>
                 <td>
                   <div class="row marks">
-                    <span v-if="p.generator_saturated" class="badge badge-warning" :title="t('run.saturatedWarning')">
-                      <Icon name="warning" :size="11" />{{ t('run.saturated') }}
-                    </span>
-                    <span v-if="p.regression_detected" class="badge badge-error">{{ t('sites.regression') }}</span>
-                    <span v-if="p.slo_met === true" class="badge badge-success">{{ t('run.sloMet') }}</span>
-                    <span v-else-if="p.slo_met === false" class="badge badge-error">{{ t('run.sloMissed') }}</span>
+                    <RunMarks :saturated="p.generator_saturated" :regression="p.regression_detected" :slo-met="p.slo_met" />
                   </div>
                 </td>
               </tr>

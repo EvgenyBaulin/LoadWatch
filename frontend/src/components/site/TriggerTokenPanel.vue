@@ -8,6 +8,7 @@ import type { TriggerTokenOut } from '@/api/types'
 import CopyButton from '@/components/CopyButton.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import Panel from '@/components/Panel.vue'
+import HelpHint from '@/components/HelpHint.vue'
 
 const props = defineProps<{ siteId: string }>()
 const { t } = useI18n()
@@ -31,18 +32,18 @@ async function generate(): Promise<void> {
 </script>
 
 <template>
-  <Panel :title="t('trigger.title')">
+  <Panel :title="t('trigger.title')" :hint="t('hint.site.trigger')">
     <div class="stack">
       <p class="small muted">{{ t('trigger.intro') }}</p>
       <template v-if="result">
         <p class="callout callout-warning small" role="status">{{ t('trigger.showOnce') }}</p>
         <div class="field">
-          <span class="field-label">{{ t('trigger.token') }}</span>
+          <span class="field-label">{{ t('trigger.token') }} <HelpHint compact :term="t('trigger.token')" :text="t('hint.site.triggerToken')" /></span>
           <div class="row"><code class="token">{{ result.token }}</code><CopyButton :text="result.token" /></div>
         </div>
         <div class="field">
           <div class="row-between">
-            <span class="field-label">{{ t('trigger.example') }}</span>
+            <span class="field-label">{{ t('trigger.example') }} <HelpHint compact :term="t('trigger.example')" :text="t('hint.site.triggerExample')" /></span>
             <CopyButton :text="result.example" />
           </div>
           <pre>{{ result.example }}</pre>

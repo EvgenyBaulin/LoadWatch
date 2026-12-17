@@ -2,11 +2,14 @@
 // Компактная таблица: колонки с сортировкой (aria-sort), слоты для ячеек, скелетон и пустое состояние.
 
 import { useI18n } from 'vue-i18n'
+import HelpHint from './HelpHint.vue'
 import Skeleton from './Skeleton.vue'
 
 export interface Column {
   key: string
   label: string
+  /** Пояснение столбца: рядом с названием появляется компактная кнопка «?». */
+  hint: string
   sortable?: boolean
   numeric?: boolean
   width?: string
@@ -77,6 +80,7 @@ function cell(row: T, key: string): unknown {
               }}</span>
             </button>
             <template v-else>{{ col.label }}</template>
+            <HelpHint compact :term="col.label" :text="col.hint" />
           </th>
         </tr>
       </thead>

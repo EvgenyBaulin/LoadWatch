@@ -14,6 +14,7 @@ import { useLoadText } from '@/composables/useLoadText'
 import { useResource } from '@/composables/useResource'
 import { profileFromApi } from '@/utils/scenarioForm'
 import { summarizeLoad } from '@/utils/loadSummary'
+import HelpHint from '@/components/HelpHint.vue'
 
 withDefaults(
   defineProps<{
@@ -32,6 +33,16 @@ const { t, te } = useI18n()
 const text = useLoadText()
 const templates = useResource(() => scenarioTemplatesApi.list())
 
+// Пояснения к шести готовым сценариям (ключи статические, чтобы их видели проверки локалей).
+const TEMPLATE_HINTS = computed<Record<string, string>>(() => ({
+  quick_check: t('hint.editor.template.quick_check'),
+  normal_day: t('hint.editor.template.normal_day'),
+  gradual_growth: t('hint.editor.template.gradual_growth'),
+  find_ceiling: t('hint.editor.template.find_ceiling'),
+  login_flow: t('hint.editor.template.login_flow'),
+  api_health: t('hint.editor.template.api_health'),
+}))
+
 const items = computed(() =>
   (templates.data.value ?? []).map((tpl) => {
     const summary = summarizeLoad(
@@ -44,6 +55,7 @@ const items = computed(() =>
       name: te(`templates.${tpl.id}.name`) ? t(`templates.${tpl.id}.name`) : tpl.id,
       description: te(`templates.${tpl.id}.description`) ? t(`templates.${tpl.id}.description`) : '',
       load: summary ? text.cardLine(summary) : '',
+      hint: TEMPLATE_HINTS.value[tpl.id] ?? '',
     }
   }),
 )
@@ -54,25 +66,30 @@ function choose(template: ScenarioTemplate | null): void {
 </script>
 
 <template>
-  <component :is="bare ? 'div' : Panel" v-bind="bare ? {} : { title: t('templates.title'), description: t('templates.intro') }">
+  <component :is="bare ? 'div' : Panel" v-bind="bare ? {} : { title: t('templates.title'), description: t('templates.intro'), hint: t('hint.editor.templates') }">
     <Skeleton v-if="templates.loading.value && !templates.data.value" :lines="3" />
     <ErrorMessage v-else-if="templates.error.value" :error="templates.error.value" retry @retry="templates.reload()" />
     <ul v-else class="choices">
       <li v-for="item in items" :key="item.template.id">
-        <button
-          v-if="mode === 'pick'"
-          type="button"
-          class="choice"
-          :aria-pressed="selected === item.template.id"
-          @click="choose(item.template)"
-        >
-          <span class="choice-name">{{ item.name }}</span>
-          <span v-if="item.description" class="choice-text">{{ item.description }}</span>
-          <span v-if="item.load" class="choice-load">{{ item.load }}</span>
-          <span v-if="item.template.needs_editing" class="badge badge-warning">{{ t('templates.needsEditing') }}</span>
-        </button>
+        <div v-if="mode === 'pick'" class="pick">
+          <button
+            type="button"
+            class="choice"
+            :aria-pressed="selected === item.template.id"
+            @click="choose(item.template)"
+          >
+            <span class="choice-name">{{ item.name }}</span>
+            <span v-if="item.description" class="choice-text">{{ item.description }}</span>
+            <span v-if="item.load" class="choice-load">{{ item.load }}</span>
+            <span v-if="item.template.needs_editing" class="badge badge-warning">{{ t('templates.needsEditing') }}</span>
+          </button>
+          <HelpHint v-if="item.hint" class="pick-hint" compact :term="item.name" :text="item.hint" />
+        </div>
         <div v-else class="choice card">
-          <span class="choice-name">{{ item.name }}</span>
+          <span class="choice-name-row">
+            <span class="choice-name">{{ item.name }}</span>
+            <HelpHint v-if="item.hint" compact :term="item.name" :text="item.hint" />
+          </span>
           <span v-if="item.description" class="choice-text">{{ item.description }}</span>
           <span v-if="item.load" class="choice-load">{{ item.load }}</span>
           <span v-if="item.template.needs_editing" class="badge badge-warning">{{ t('templates.needsEditing') }}</span>
@@ -97,6 +114,28 @@ function choose(template: ScenarioTemplate | null): void {
 </template>
 
 <style scoped>
+.pick {
+  position: relative;
+  height: 100%;
+}
+
+.pick > .choice {
+  height: 100%;
+}
+
+.pick-hint {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+.choice-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
 .choices {
   list-style: none;
   margin: 0;

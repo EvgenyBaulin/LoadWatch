@@ -348,6 +348,13 @@ pre {
   color: var(--text-muted);
 }
 
+.label-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
 .field-hint {
   font-size: var(--fs-sm);
   color: var(--text-muted);
@@ -408,6 +415,17 @@ legend {
   font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--text-muted);
+}
+
+/* Заголовок группы полей внутри fieldset, когда рядом с ним стоит кнопка «?». */
+.legend-text {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+fieldset > .label-line {
+  margin-bottom: var(--space-2);
 }
 
 /* Таблицы: только горизонтальные разделители, прокрутка внутри контейнера. */

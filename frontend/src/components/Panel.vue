@@ -1,8 +1,11 @@
 <script setup lang="ts">
-// Панель дашборда: заголовок, необязательные действия справа, содержимое.
+// Панель дашборда: заголовок с кнопкой «?», необязательные действия справа, содержимое.
 
-withDefaults(defineProps<{ title?: string; description?: string; flush?: boolean }>(), {
+import HelpHint from './HelpHint.vue'
+
+withDefaults(defineProps<{ title?: string; description?: string; flush?: boolean; hint?: string }>(), {
   title: undefined,
+  hint: undefined,
   description: undefined,
   flush: false,
 })
@@ -12,7 +15,10 @@ withDefaults(defineProps<{ title?: string; description?: string; flush?: boolean
   <section class="panel" :aria-label="title">
     <header v-if="title || $slots.actions" class="panel-header">
       <div class="panel-titles">
-        <h2 v-if="title" class="panel-title">{{ title }}</h2>
+        <div v-if="title" class="panel-heading">
+          <h2 class="panel-title">{{ title }}</h2>
+          <HelpHint v-if="hint" :term="title" :text="hint" />
+        </div>
         <p v-if="description" class="panel-desc">{{ description }}</p>
       </div>
       <div v-if="$slots.actions" class="panel-actions">
@@ -42,6 +48,12 @@ withDefaults(defineProps<{ title?: string; description?: string; flush?: boolean
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4) 0;
   flex-wrap: wrap;
+}
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .panel-title {

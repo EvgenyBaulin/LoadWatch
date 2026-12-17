@@ -10,6 +10,7 @@ import type { TelegramBotInfo, TelegramLinkOut } from '@/api/types'
 import CopyButton from '@/components/CopyButton.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import Icon from '@/components/Icon.vue'
+import LabelWithHint from '@/components/LabelWithHint.vue'
 
 const POLL_MS = 3000
 const DEFAULT_WAIT_SEC = 5
@@ -196,7 +197,7 @@ onBeforeUnmount(() => {
 
     <!-- Поле ID чата доступно всегда: и когда бот не подключён, и когда чат нашли сами. -->
     <div v-if="!botLoading && !(bot && !bot.configured)" class="field chat-id">
-      <label class="field-label" for="telegram-chat-id">{{ t('channels.config.chat_id') }}</label>
+      <LabelWithHint for="telegram-chat-id" :label="t('channels.config.chat_id')" :hint="t('hint.channels.chatId')" />
       <input
         id="telegram-chat-id"
         v-model="chatId"

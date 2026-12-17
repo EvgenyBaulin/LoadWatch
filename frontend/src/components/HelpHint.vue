@@ -1,28 +1,60 @@
 <script lang="ts">
-// Открыта может быть одна подсказка: открытие новой закрывает прежнюю.
-let closeOpenHint: (() => void) | null = null
+// Состояние, общее для всех подсказок на странице: открыта может быть только одна,
+// для каждой действует небольшая задержка наведения.
+interface OpenHint {
+  id: string
+  close: () => void
+}
+let current: OpenHint | null = null
 </script>
 
 <script setup lang="ts">
-// Кнопка «?» с короткой подсказкой. Подсказка открывается по нажатию (не по наведению),
-// закрывается по Escape, повторному нажатию и щелчку вне неё.
+// Кнопка «?» с пояснением. Открывается по наведению мыши (с небольшой задержкой), по фокусу
+// с клавиатуры и по нажатию (нужно для касаний). Закрывается по Escape, повторному нажатию
+// и щелчку вне подсказки. С слотом trigger вместо «?» кнопкой становится переданный элемент
+// (например, бейдж статуса).
 
-import { nextTick, onBeforeUnmount, reactive, ref, useId } from 'vue'
+import { nextTick, onBeforeUnmount, reactive, ref, useId, useSlots } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const props = withDefaults(defineProps<{ term: string; text?: string }>(), { text: undefined })
+const props = withDefaults(
+  defineProps<{
+    term: string
+    text?: string
+    /** Уменьшенный «?» для таблиц и плотных строк. */
+    compact?: boolean
+  }>(),
+  { text: undefined, compact: false },
+)
 
 const { t } = useI18n()
+const slots = useSlots()
 const id = useId()
 const open = ref(false)
-const button = ref<HTMLButtonElement | null>(null)
+// Закреплённая подсказка не закрывается при уходе указателя.
+const pinned = ref(false)
+const button = ref<HTMLElement | null>(null)
 const popover = ref<HTMLElement | null>(null)
-const pos = reactive({ top: 0, left: 0, width: 280 })
+const pos = reactive({ top: 0, left: 0, width: 280, maxHeight: 600 })
 
 const MARGIN = 8
+const GAP = 6
 const MAX_WIDTH = 320
+const OPEN_DELAY = 150
+const CLOSE_DELAY = 200
+
+let restoringFocus = false
+let openTimer: number | undefined
+let closeTimer: number | undefined
+
+function clearTimers(): void {
+  window.clearTimeout(openTimer)
+  window.clearTimeout(closeTimer)
+}
 
 // Подсказка фиксирована относительно окна: её не обрезают контейнеры с overflow.
+// Ширина не больше 320px и не больше экрана; слева и справа сдвигается внутрь окна,
+// снизу переворачивается над кнопкой, если не помещается.
 function place(): void {
   const trigger = button.value
   if (!trigger) return
@@ -30,24 +62,28 @@ function place(): void {
   const width = Math.min(MAX_WIDTH, window.innerWidth - MARGIN * 2)
   pos.width = width
   pos.left = Math.min(Math.max(MARGIN, rect.left), window.innerWidth - width - MARGIN)
-  let top = rect.bottom + 6
-  const height = popover.value?.offsetHeight ?? 0
-  if (top + height > window.innerHeight - MARGIN && rect.top - height - 6 > MARGIN) {
-    top = rect.top - height - 6
+  const rail = document.querySelector<HTMLElement>('.sidenav')
+  const railRect = rail?.getBoundingClientRect()
+  const bottom = rail && getComputedStyle(rail).position === 'fixed' && railRect ? railRect.top : window.innerHeight
+  pos.maxHeight = Math.max(0, bottom - MARGIN * 2)
+  const height = Math.min(popover.value?.offsetHeight ?? 0, pos.maxHeight)
+  let top = rect.bottom + GAP
+  if (top + height > bottom - MARGIN && rect.top - height - GAP > MARGIN) {
+    top = rect.top - height - GAP
   }
-  pos.top = top
+  pos.top = Math.max(MARGIN, Math.min(top, bottom - height - MARGIN))
 }
 
 function onKey(event: Event): void {
   if ((event as KeyboardEvent).key !== 'Escape') return
   event.stopPropagation()
-  close(true)
+  hide(true)
 }
 
 function onPointer(event: Event): void {
   const target = event.target as Node
   if (button.value?.contains(target) || popover.value?.contains(target)) return
-  close(false)
+  hide(false)
 }
 
 function listen(on: boolean): void {
@@ -59,64 +95,114 @@ function listen(on: boolean): void {
 }
 
 async function show(): Promise<void> {
-  if (closeOpenHint && closeOpenHint !== closeSelf) closeOpenHint()
-  closeOpenHint = closeSelf
+  clearTimers()
+  if (open.value) return
+  if (current && current.id !== id) current.close()
+  current = { id, close: () => hide(false) }
   open.value = true
   listen(true)
   await nextTick()
   place()
+  await nextTick()
+  if (open.value) place()
 }
 
-function close(restoreFocus: boolean): void {
+function hide(restoreFocus: boolean): void {
+  clearTimers()
   if (!open.value) return
   open.value = false
-  if (closeOpenHint === closeSelf) closeOpenHint = null
+  pinned.value = false
+  if (current?.id === id) {
+    current = null
+  }
   listen(false)
-  if (restoreFocus) button.value?.focus()
+  if (restoreFocus) {
+    restoringFocus = true
+    button.value?.focus()
+    restoringFocus = false
+  }
 }
 
-function closeSelf(): void {
-  close(false)
+const hoverCapable = (): boolean => !window.matchMedia('(hover: none)').matches
+
+function onEnter(event: PointerEvent): void {
+  if (event.pointerType === 'touch' || !hoverCapable()) return
+  window.clearTimeout(closeTimer)
+  if (open.value) return
+  window.clearTimeout(openTimer)
+  openTimer = window.setTimeout(() => void show(), OPEN_DELAY)
 }
 
-function toggle(): void {
-  if (open.value) close(false)
-  else void show()
+function onLeave(event: PointerEvent): void {
+  if (event.pointerType === 'touch') return
+  window.clearTimeout(openTimer)
+  if (!open.value || pinned.value || button.value?.matches(':focus-visible')) return
+  window.clearTimeout(closeTimer)
+  closeTimer = window.setTimeout(() => hide(false), CLOSE_DELAY)
+}
+
+function onFocus(): void {
+  // Только фокус с клавиатуры: при щелчке мышью подсказку открывает щелчок, а не фокус.
+  if (!restoringFocus && button.value?.matches(':focus-visible')) void show()
+}
+
+function onBlur(event: FocusEvent): void {
+  const target = event.relatedTarget as Node | null
+  if (target && (button.value?.contains(target) || popover.value?.contains(target))) return
+  hide(false)
+}
+
+function onClick(): void {
+  window.clearTimeout(openTimer)
+  if (open.value && pinned.value) hide(false)
+  else {
+    pinned.value = true
+    void show()
+  }
 }
 
 onBeforeUnmount(() => {
-  if (closeOpenHint === closeSelf) closeOpenHint = null
+  clearTimers()
+  if (current?.id === id) current = null
   listen(false)
 })
 </script>
 
 <template>
-  <span class="help-hint">
+  <span class="help-hint" :class="{ compact: props.compact, wrap: !!slots.trigger }">
     <button
       ref="button"
       type="button"
       class="help-btn"
-      :aria-expanded="open"
-      :aria-controls="id"
-      :aria-label="t('help.hint.open', { term: props.term })"
-      @click="toggle"
+      :aria-describedby="open ? id : undefined"
+      :aria-label="t('hint.open', { term: props.term })"
+      @pointerenter="onEnter"
+      @pointerleave="onLeave"
+      @focus="onFocus"
+      @blur="onBlur"
+      @click="onClick"
     >
-      <span aria-hidden="true">?</span>
+      <slot name="trigger"><span class="mark" aria-hidden="true">?</span></slot>
     </button>
-    <div
-      v-if="open"
-      :id="id"
-      ref="popover"
-      class="help-popover"
-      role="group"
-      :aria-label="props.term"
-      :style="{ top: `${pos.top}px`, left: `${pos.left}px`, width: `${pos.width}px` }"
-    >
-      <p class="help-term">{{ props.term }}</p>
-      <slot>
-        <p v-if="props.text" class="help-text">{{ props.text }}</p>
-      </slot>
-    </div>
+    <Teleport to="body">
+      <div
+        v-if="open"
+        :id="id"
+        ref="popover"
+        class="help-popover"
+        role="tooltip"
+        tabindex="-1"
+        :style="{ top: `${pos.top}px`, left: `${pos.left}px`, width: `${pos.width}px`, maxHeight: `${pos.maxHeight}px` }"
+        @pointerenter="onEnter"
+        @pointerleave="onLeave"
+        @focusout="onBlur"
+      >
+        <p class="help-term">{{ props.term }}</p>
+        <slot>
+          <p v-if="props.text" class="help-text">{{ props.text }}</p>
+        </slot>
+      </div>
+    </Teleport>
   </span>
 </template>
 
@@ -128,33 +214,65 @@ onBeforeUnmount(() => {
 }
 
 .help-btn {
+  all: unset;
+  box-sizing: border-box;
+  /* Область нажатия не меньше 24px, видимый кружок меньше. */
   width: 24px;
   height: 24px;
-  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font: inherit;
+  cursor: help;
+}
+
+.mark {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: var(--fs-sm);
   font-weight: 600;
   line-height: 1;
   color: var(--text-muted);
-  background: transparent;
   border: 1px solid var(--control-border);
   border-radius: 50%;
-  cursor: pointer;
 }
 
-.help-btn:hover,
-.help-btn[aria-expanded='true'] {
+.compact .mark {
+  width: 16px;
+  height: 16px;
+  font-size: 11px;
+}
+
+.help-btn:hover .mark,
+.help-btn:focus-visible .mark,
+.help-btn[aria-describedby] .mark {
   color: var(--accent-text);
   border-color: var(--accent);
   background: var(--accent-soft);
 }
 
+.help-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+  border-radius: 50%;
+}
+
+/* Вариант с собственным элементом вместо «?»: кнопка по размеру содержимого. */
+.wrap .help-btn {
+  width: auto;
+  height: auto;
+  cursor: help;
+}
+
+.wrap .help-btn:focus-visible {
+  border-radius: var(--radius);
+}
+
 .help-popover {
   position: fixed;
-  z-index: 45;
+  z-index: 60;
   max-width: min(320px, calc(100vw - 16px));
   max-height: calc(100vh - 16px);
   overflow-y: auto;
@@ -164,10 +282,13 @@ onBeforeUnmount(() => {
   color: var(--text);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
   font-size: var(--fs-md);
   font-weight: 400;
   text-align: left;
   white-space: normal;
+  text-transform: none;
+  letter-spacing: normal;
 }
 
 .help-popover :deep(p) {

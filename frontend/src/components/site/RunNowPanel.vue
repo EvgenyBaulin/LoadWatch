@@ -9,6 +9,7 @@ import type { ScenarioOut, SiteOut } from '@/api/types'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import Icon from '@/components/Icon.vue'
 import Panel from '@/components/Panel.vue'
+import LabelWithHint from '@/components/LabelWithHint.vue'
 
 const props = defineProps<{ site: SiteOut; scenarios: ScenarioOut[] }>()
 const emit = defineEmits<{ addTemplate: [] }>()
@@ -46,22 +47,22 @@ async function start(): Promise<void> {
 </script>
 
 <template>
-  <Panel id="run-now" :title="t('runNow.title')">
+  <Panel id="run-now" :title="t('runNow.title')" :hint="t('hint.site.runNow')">
     <div v-if="!scenarios.length" class="row">
       <span class="muted small">{{ t('runNow.noScenarios') }}</span>
       <button type="button" class="btn btn-sm" @click="emit('addTemplate')">{{ t('site.addTemplate') }}</button>
     </div>
     <form v-else class="run-form" @submit.prevent="start">
-      <label class="field">
-        <span class="field-label">{{ t('runNow.scenario') }}</span>
-        <select v-model="scenarioId" name="scenario_id" class="select">
+      <div class="field">
+        <LabelWithHint for="run-now-scenario" :label="t('runNow.scenario')" :hint="t('hint.site.runNowScenario')" />
+        <select id="run-now-scenario" v-model="scenarioId" name="scenario_id" class="select">
           <option v-for="s in scenarios" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>
-      </label>
-      <label class="field">
-        <span class="field-label">{{ t('runNow.label') }}</span>
-        <input v-model="label" name="label" class="input" maxlength="200" :placeholder="t('runNow.labelPlaceholder')" />
-      </label>
+      </div>
+      <div class="field">
+        <LabelWithHint for="run-now-label" :label="t('runNow.label')" :hint="t('hint.site.runNowLabel')" />
+        <input id="run-now-label" v-model="label" name="label" class="input" maxlength="200" :placeholder="t('runNow.labelPlaceholder')" />
+      </div>
       <button type="submit" class="btn btn-primary" :disabled="busy || !scenarioId">
         <Icon name="play" :size="13" />
         {{ busy ? t('runNow.starting') : t('runNow.start') }}

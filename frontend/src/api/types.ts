@@ -311,13 +311,15 @@ export interface RunCreate {
 }
 
 export interface ScheduleIn {
-  scenario_id: string
+  scenario_ids: string[]
+  scenario_id?: string
   cron: string
   timezone: string
   enabled: boolean
 }
 
 export interface ScheduleOut {
+  scenario_ids: string[]
   scenario_id: string | null
   cron: string
   timezone: string

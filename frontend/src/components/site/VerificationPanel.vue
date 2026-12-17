@@ -142,7 +142,7 @@ const buttonText = computed(() => {
 </script>
 
 <template>
-  <Panel id="verification" :title="isVerified ? t('verification.titleDone') : t('verification.title')">
+  <Panel id="verification" :title="isVerified ? t('verification.titleDone') : t('verification.title')" :hint="t('hint.site.verification')">
     <template #actions>
       <StatusBadge kind="site" :status="site.verification_status" />
     </template>

@@ -147,24 +147,114 @@ def test_global_limit(factory: sessionmaker[Session], target_port: int) -> None:
     running = queue(factory, site, scenario, status="running", heartbeat_at=utcnow())
     waiting = queue(factory, other_site, other_scenario)
     with factory() as session:  # глобальный лимит 1 и один уже идёт — ничего не берём
-        assert RunRepository(session).claim_next(max_running=1, now=utcnow()) is None
+        assert (
+            RunRepository(session).claim_next(max_running=1, now=utcnow(), site_cooldown_sec=0)
+            is None
+        )
     with factory() as session:
-        claimed = RunRepository(session).claim_next(max_running=2, now=utcnow())
+        claimed = RunRepository(session).claim_next(
+            max_running=2, now=utcnow(), site_cooldown_sec=0
+        )
         session.commit()
         assert claimed is not None and claimed.id == waiting.id
     assert status_of(factory, running).status == RunStatus.RUNNING
 
 
-def test_database_allows_one_active_run_per_site(
+def test_database_allows_one_running_run_per_site(
     factory: sessionmaker[Session], target_port: int
 ) -> None:
     from sqlalchemy.exc import IntegrityError
 
     site, scenario = make_site(factory, target_port)
     queue(factory, site, scenario)
+    queue(factory, site, scenario, status="running")
     with pytest.raises(IntegrityError):
         queue(factory, site, scenario, status="running")
     queue(factory, site, scenario, status="finished")  # завершённых — сколько угодно
+
+
+@pytest.mark.parametrize("previous_source", ["manual", "schedule"])
+@pytest.mark.parametrize("next_source", ["manual", "schedule"])
+@pytest.mark.parametrize("previous_status", ["finished", "failed", "cancelled"])
+def test_claim_waits_for_site_cooldown(
+    factory: sessionmaker[Session],
+    target_port: int,
+    previous_source: str,
+    next_source: str,
+    previous_status: str,
+) -> None:
+    """Пауза общая для источников и всех завершённых запусков, которые начинались."""
+    site, scenario = make_site(factory, target_port)
+    finished_at = utcnow()
+    queue(
+        factory,
+        site,
+        scenario,
+        source=previous_source,
+        status=previous_status,
+        started_at=finished_at - timedelta(seconds=10),
+        finished_at=finished_at,
+    )
+    # Отмена в очереди не продлевает паузу после реально выполненного теста.
+    queue(
+        factory,
+        site,
+        scenario,
+        status="cancelled",
+        finished_at=finished_at + timedelta(seconds=299),
+    )
+    waiting = queue(factory, site, scenario, source=next_source)
+    other_site, other_scenario = make_site(factory, target_port, host="blog.test")
+    other = queue(factory, other_site, other_scenario)
+    with factory() as session:
+        repo = RunRepository(session)
+        claimed = repo.claim_next(max_running=5, now=finished_at, site_cooldown_sec=300)
+        assert claimed is not None and claimed.id == other.id
+        session.commit()
+        assert (
+            repo.claim_next(
+                max_running=5,
+                now=finished_at + timedelta(seconds=299, microseconds=999999),
+                site_cooldown_sec=300,
+            )
+            is None
+        )
+        claimed = repo.claim_next(
+            max_running=5,
+            now=finished_at + timedelta(seconds=300),
+            site_cooldown_sec=300,
+        )
+        assert claimed is not None and claimed.id == waiting.id
+
+
+def test_tick_leaves_batch_queued_during_cooldown(
+    factory: sessionmaker[Session], settings: Settings, dns: FakeDns, target_port: int
+) -> None:
+    """Runner выполняет один тест пакета и оставляет следующий до конца паузы."""
+    settings = settings.model_copy(update={"site_cooldown_sec": 300})
+    site, first = make_site(factory, target_port)
+    with factory() as session:
+        second = Scenario(site_id=site.id, name="second", load_profile=first.load_profile)
+        session.add(second)
+        session.flush()
+        schedule = Schedule(
+            site_id=site.id, cron="0 * * * *", next_run_at=utcnow() - timedelta(minutes=1)
+        )
+        schedule.scenario_ids = [first.id, second.id]
+        session.add(schedule)
+        session.commit()
+    report = tick(factory, settings, resolver=dns, verifiers=VerifierRegistry([]))
+    assert report.scheduled == 2
+    assert len(report.executed) == 1
+    assert tick(factory, settings, resolver=dns, verifiers=VerifierRegistry([])).executed == []
+    with factory() as session:
+        finished = session.get(TestRun, report.executed[0])
+        assert finished is not None and finished.started_at is not None
+        finished.finished_at = utcnow() - timedelta(seconds=300)
+        session.commit()
+    report = tick(factory, settings, resolver=dns, verifiers=VerifierRegistry([]))
+    assert report.scheduled == 0
+    assert len(report.executed) == 1
 
 
 def test_stale_worker_is_fenced(
@@ -192,7 +282,9 @@ def test_claim_order_is_fifo(factory: sessionmaker[Session], target_port: int) -
     first = queue(factory, other, other_scenario, queued_at=utcnow() - timedelta(minutes=5))
     queue(factory, site, scenario, queued_at=utcnow())
     with factory() as session:
-        claimed = RunRepository(session).claim_next(max_running=5, now=utcnow())
+        claimed = RunRepository(session).claim_next(
+            max_running=5, now=utcnow(), site_cooldown_sec=0
+        )
         assert claimed is not None and claimed.id == first.id
 
 

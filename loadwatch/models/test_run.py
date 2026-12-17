@@ -54,12 +54,12 @@ class TestRun(TimestampMixin, Base):
         CheckConstraint("source IN ('manual', 'schedule', 'hook')", name="source"),
         Index("ix_test_runs_site_id_started_at", "site_id", "started_at"),
         Index("ix_test_runs_status_queued_at", "status", "queued_at"),
-        # Не больше одного активного (в очереди или в работе) запуска на сайт — гарантия БД.
+        # Не больше одного выполняемого запуска на сайт — гарантия БД.
         Index(
             "uq_test_runs_one_active_per_site",
             "site_id",
             unique=True,
-            postgresql_where=text("status IN ('queued', 'running')"),
+            postgresql_where=text("status = 'running'"),
         ),
     )
 
@@ -84,6 +84,7 @@ class TestRun(TimestampMixin, Base):
     # Итог RegressionDetector: базовая линия и ухудшения (None — сравнивать было не с чем).
     regression: Mapped[dict[str, Any] | None] = mapped_column(JsonType)
     cancel_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    schedule_position: Mapped[int | None] = mapped_column(Integer)
     queued_at: Mapped[datetime] = mapped_column(UtcDateTime, nullable=False, default=utcnow)
     started_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)

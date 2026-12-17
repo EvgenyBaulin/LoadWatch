@@ -17,11 +17,14 @@ const hint = computed(() => dnsNameHint(props.recordName))
   <dl class="record">
     <dt>
       {{ t('verification.fieldType') }}
-      <HelpHint :term="t('verification.txtTerm')" :text="t('verification.txtHelp')" />
+      <HelpHint :term="t('verification.fieldType')" :text="t('hint.site.verificationType')" />
     </dt>
     <dd><code>TXT</code></dd>
 
-    <dt>{{ t('verification.fieldName') }}</dt>
+    <dt>
+      {{ t('verification.fieldName') }}
+      <HelpHint :term="t('verification.fieldName')" :text="t('hint.site.verificationName')" />
+    </dt>
     <dd class="stack-sm">
       <span v-if="hint.kind === 'root'" class="row">
         <code>@</code> <span class="muted small">{{ t('verification.nameRoot') }}</span>
@@ -34,12 +37,16 @@ const hint = computed(() => dnsNameHint(props.recordName))
       <span v-if="hint.kind !== 'full'" class="muted small">{{ t('verification.shortNameNote') }}</span>
       <span class="row">
         <span class="small" :class="{ muted: hint.kind !== 'full' }">{{ hint.kind === 'full' ? t('verification.fullNameOnly') : t('verification.fullName') }}</span>
+        <HelpHint compact :term="hint.kind === 'full' ? t('verification.fullNameOnly') : t('verification.fullName')" :text="t('hint.site.verificationFullName')" />
         <code>{{ recordName }}</code>
         <CopyButton :text="recordName" :label="t('verification.copyFullName')" />
       </span>
     </dd>
 
-    <dt>{{ t('verification.fieldValue') }}</dt>
+    <dt>
+      {{ t('verification.fieldValue') }}
+      <HelpHint :term="t('verification.fieldValue')" :text="t('hint.site.verificationValue')" />
+    </dt>
     <dd class="row">
       <code>{{ recordValue }}</code>
       <CopyButton :text="recordValue" :label="t('verification.copyValue')" />

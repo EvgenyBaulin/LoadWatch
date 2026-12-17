@@ -121,6 +121,7 @@ class Settings(BaseSettings):
     api_workers: int = Field(ge=1)
     db_pool_size: int = Field(ge=1)
     max_response_bytes: int = Field(default=256 * 1024, ge=1024)
+    max_schedule_scenarios: int = Field(default=5, ge=1)
     site_cooldown_sec: int = Field(default=300, ge=0)
     # Runner: запуск без heartbeat дольше этого — процесс упал, запуск переводится в failed.
     runner_stale_after_sec: int = Field(default=120, ge=30)
