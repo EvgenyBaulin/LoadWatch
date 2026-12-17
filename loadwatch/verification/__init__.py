@@ -8,13 +8,13 @@ from loadwatch.verification.base import (
     VerificationResult,
     VerifierRegistry,
 )
-from loadwatch.verification.dns_txt import DnsTxtVerifier
+from loadwatch.verification.dns_txt import DnsTxtVerifier, authoritative_txt_lookup
 
 
 def default_registry(settings: Settings) -> VerifierRegistry:
     """Боевой набор верификаторов; настройки — для способов, которым они понадобятся."""
     del settings  # единственный способ (DNS TXT) настроек не требует
-    return VerifierRegistry([DnsTxtVerifier()])
+    return VerifierRegistry([DnsTxtVerifier(authoritative_lookup=authoritative_txt_lookup)])
 
 
 __all__ = [

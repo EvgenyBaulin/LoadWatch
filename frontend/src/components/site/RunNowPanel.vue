@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Кнопка «Запустить сейчас»: выбор сценария и необязательная метка.
+// Кнопка «Запустить сейчас»: выбор сценария и необязательная заметка. После запуска открывается страница теста.
 
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -11,6 +11,7 @@ import Icon from '@/components/Icon.vue'
 import Panel from '@/components/Panel.vue'
 
 const props = defineProps<{ site: SiteOut; scenarios: ScenarioOut[] }>()
+const emit = defineEmits<{ addTemplate: [] }>()
 const { t } = useI18n()
 const router = useRouter()
 
@@ -46,10 +47,10 @@ async function start(): Promise<void> {
 
 <template>
   <Panel id="run-now" :title="t('runNow.title')">
-    <p v-if="site.verification_status !== 'verified'" class="callout callout-warning small">
-      {{ t('runNow.needsVerification') }}
-    </p>
-    <p v-else-if="!scenarios.length" class="muted small">{{ t('runNow.noScenarios') }}</p>
+    <div v-if="!scenarios.length" class="row">
+      <span class="muted small">{{ t('runNow.noScenarios') }}</span>
+      <button type="button" class="btn btn-sm" @click="emit('addTemplate')">{{ t('site.addTemplate') }}</button>
+    </div>
     <form v-else class="run-form" @submit.prevent="start">
       <label class="field">
         <span class="field-label">{{ t('runNow.scenario') }}</span>

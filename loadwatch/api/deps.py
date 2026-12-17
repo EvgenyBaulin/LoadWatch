@@ -22,6 +22,7 @@ from loadwatch.services.run_queue_service import RunQueueService
 from loadwatch.services.scenario_service import ScenarioService
 from loadwatch.services.schedule_service import ScheduleService
 from loadwatch.services.site_service import SiteService
+from loadwatch.services.telegram_link_service import TelegramLinkService
 from loadwatch.services.template_service import ScenarioTemplateService
 
 _bearer = HTTPBearer(auto_error=False, description="Access token from /auth/login")
@@ -123,6 +124,16 @@ def get_channel_service(
 
 
 ChannelServiceDep = Annotated[ChannelService, Depends(get_channel_service)]
+
+
+def get_telegram_link_service(
+    request: Request, session: SessionDep, settings: SettingsDep
+) -> TelegramLinkService:
+    """Сервис подключения Telegram с ботом приложения (в тестах сеть подменяется respx)."""
+    return TelegramLinkService(session, settings, request.app.state.telegram_bot)
+
+
+TelegramLinkServiceDep = Annotated[TelegramLinkService, Depends(get_telegram_link_service)]
 
 
 def get_hook_service(session: SessionDep, settings: SettingsDep) -> HookService:

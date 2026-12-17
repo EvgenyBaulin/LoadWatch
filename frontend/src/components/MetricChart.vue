@@ -221,9 +221,17 @@ const chartOptions = computed<ChartOptions<'line' | 'bar'>>(() => {
             font,
             maxRotation: 0,
             autoSkipPadding: 12,
-            callback: props.xFormat
-              ? (value: number | string) => props.xFormat?.(Number(value)) ?? String(value)
-              : undefined,
+            // Явный `callback: undefined` стирал бы стандартную подпись категорий (видны были индексы 0, 1, 2).
+            ...(props.xType === 'category'
+              ? {
+                callback(this: { getLabelForValue(value: number): string }, value: number | string) {
+                  const label = this.getLabelForValue(Number(value))
+                  return label.length > 18 ? `${label.slice(0, 17)}…` : label
+                },
+              }
+              : props.xFormat
+                ? { callback: (value: number | string) => props.xFormat?.(Number(value)) ?? String(value) }
+                : {}),
           },
           title: props.xTitle ? { display: true, text: props.xTitle, color: p.muted, font } : undefined,
           grid,

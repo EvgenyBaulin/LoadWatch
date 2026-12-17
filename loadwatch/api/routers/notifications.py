@@ -2,15 +2,25 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from loadwatch.api.deps import ChannelServiceDep, CurrentUser, HookServiceDep
+from loadwatch.api.deps import (
+    ChannelServiceDep,
+    CurrentUser,
+    HookServiceDep,
+    TelegramLinkServiceDep,
+)
 from loadwatch.api.rate_limit import client_key
+from loadwatch.errors import InvalidWebhookSecretError, PayloadTooLargeError
+from loadwatch.notifications.telegram_api import WEBHOOK_SECRET_HEADER, TelegramBotApi
 from loadwatch.schemas.channel import ChannelIn, ChannelOut, ChannelTestOut
 from loadwatch.schemas.hooks import (
     AlertOut,
@@ -20,7 +30,15 @@ from loadwatch.schemas.hooks import (
     HookRunOut,
     TriggerTokenOut,
 )
+from loadwatch.schemas.telegram import (
+    TelegramBotOut,
+    TelegramLinkOut,
+    TelegramLinkStatusIn,
+    TelegramLinkStatusOut,
+)
 
+logger = logging.getLogger(__name__)
+WEBHOOK_MAX_BODY = 64 * 1024
 router = APIRouter()
 _trigger_bearer = HTTPBearer(auto_error=False, description="Токен триггера сайта")
 
@@ -65,6 +83,65 @@ def test_channel(
     """Отправить тестовое уведомление и сразу узнать результат."""
     request.app.state.channel_test_rate_limiter.hit(f"channel-test:{user.id}")
     return service.send_test(user, channel_id)
+
+
+@router.get("/channels/telegram/bot", tags=["notifications"])
+def telegram_bot(user: CurrentUser, service: TelegramLinkServiceDep) -> TelegramBotOut:
+    """Бот Telegram сервера: настроен ли он и его имя для ссылки."""
+    return service.bot_info()
+
+
+@router.post(
+    "/channels/telegram/links", status_code=status.HTTP_201_CREATED, tags=["notifications"]
+)
+def create_telegram_link(
+    request: Request, user: CurrentUser, service: TelegramLinkServiceDep
+) -> TelegramLinkOut:
+    """Код и ссылка для подключения чата: открыть бота и нажать Start."""
+    request.app.state.telegram_link_create_rate_limiter.hit(f"telegram-link-create:{user.id}")
+    return service.create_link(user)
+
+
+@router.post("/channels/telegram/links/status", tags=["notifications"])
+def telegram_link_status(
+    data: TelegramLinkStatusIn,
+    request: Request,
+    user: CurrentUser,
+    service: TelegramLinkServiceDep,
+) -> TelegramLinkStatusOut:
+    """Подключился ли чат; код видит только создавший его пользователь."""
+    request.app.state.telegram_link_status_rate_limiter.hit(f"telegram-link-status:{user.id}")
+    return service.status(user, data.code)
+
+
+@router.post("/telegram/webhook", include_in_schema=False)
+async def telegram_webhook(request: Request, service: TelegramLinkServiceDep) -> dict[str, bool]:
+    """Вебхук Telegram (только для самого Telegram): без входа, защита — секретный заголовок.
+
+    Всегда отвечает 200, если секрет верен: ошибки обработки только логируются.
+    """
+    bot: TelegramBotApi = request.app.state.telegram_bot
+    # Нет бота или неверный секрет — один и тот же ответ: наличие бота не раскрывается.
+    if not bot.check_webhook_secret(request.headers.get(WEBHOOK_SECRET_HEADER, "")):
+        raise InvalidWebhookSecretError()
+    declared = request.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > WEBHOOK_MAX_BODY:
+        raise PayloadTooLargeError()
+    body = bytearray()
+    async for chunk in request.stream():
+        body.extend(chunk)
+        if len(body) > WEBHOOK_MAX_BODY:
+            raise PayloadTooLargeError()
+    try:
+        update = json.loads(body)
+    except ValueError:
+        return {"ok": True}
+    if isinstance(update, dict):
+        try:
+            await run_in_threadpool(service.handle_webhook_update, update)
+        except Exception as exc:  # Telegram не должен получать ошибку и повторять доставку
+            logger.warning("Telegram webhook update failed: %s", type(exc).__name__)
+    return {"ok": True}
 
 
 @router.post("/sites/{site_id}/trigger-token", tags=["hooks"])

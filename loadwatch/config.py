@@ -109,6 +109,8 @@ class Settings(BaseSettings):
     dry_run_rate_limit_per_minute: int = Field(default=5, ge=1)
     hook_rate_limit_per_minute: int = Field(default=10, ge=1)
     channel_test_rate_limit_per_minute: int = Field(default=5, ge=1)
+    telegram_link_create_rate_limit_per_minute: int = Field(default=10, ge=1)
+    telegram_link_status_rate_limit_per_minute: int = Field(default=30, ge=1)
 
     resource_profile: ResourceProfile = ResourceProfile.SMALL
     max_rps: int = Field(ge=1)

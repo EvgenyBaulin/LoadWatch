@@ -2,7 +2,7 @@
 
 Основной путь — **без Docker**: systemd + таймеры + Nginx на одном VPS (1 vCPU, 1 ГБ RAM). Docker-вариант описан в конце: он удобен на 2 ГБ RAM или для переноса «как есть».
 
-Рабочий пример: <https://loadwatch.tarakan-tuc.ru> (Ubuntu 26.04, 1 vCPU AMD EPYC, 889 МБ RAM) и демо-сайт <https://demo.loadwatch.tarakan-tuc.ru>.
+Рабочий пример: <https://loadwatch.tarakan-tuc.ru> (Ubuntu 26.04, 1 vCPU AMD EPYC, 889 МБ RAM).
 
 ## Что получится
 
@@ -25,7 +25,7 @@ PostgreSQL (локально), секреты — /etc/loadwatch/env (640 root:l
 
 ## 1. Подготовка сервера
 
-Нужны: чистый Ubuntu 24.04 или новее, доступ по SSH под root, A-записи домена (и поддомена демо) на IP сервера.
+Нужны: чистый Ubuntu 24.04 или новее, доступ по SSH под root, A-записи домена (и поддомена демо, если он включён) на IP сервера.
 
 ```sh
 # на своей машине: ключ, которым GitHub Actions будет заходить на сервер
@@ -41,7 +41,7 @@ ssh root@<IP> "LETSENCRYPT_EMAIL=you@example.com DEPLOY_PUBKEY='$(cat deploy_key
 | Переменная | По умолчанию | Назначение |
 | --- | --- | --- |
 | `DOMAIN` | `loadwatch.tarakan-tuc.ru` | Домен интерфейса и API |
-| `DEMO_DOMAIN` | `demo.<DOMAIN>` | Поддомен демо-сайта; пустое значение — без демо |
+| `DEMO_DOMAIN` | пусто | Поддомен демо-сайта; по умолчанию пусто — демо-сайт не ставится; укажите поддомен, чтобы включить |
 | `LETSENCRYPT_EMAIL` | — | Почта для уведомлений Let's Encrypt |
 | `DEPLOY_PUBKEY` | — | Публичный ключ для пользователя `deploy` |
 | `SCHEDULER` | `cron` | `timers` (рекомендуется) или `cron` |
@@ -55,7 +55,7 @@ ssh root@<IP> "LETSENCRYPT_EMAIL=you@example.com DEPLOY_PUBKEY='$(cat deploy_key
 4. база и роль PostgreSQL со случайным паролем, настройки PostgreSQL под 1 ГБ;
 5. `/etc/loadwatch/env` со сгенерированными `JWT_SECRET`, `SECRETS_ENCRYPTION_KEY` и кодом приглашения; регистрация — только по коду (`REGISTRATION_MODE=invite`), `ALLOW_PRIVATE_TARGETS=false`;
 6. unit-файлы и таймеры systemd, logrotate, лимит журнала journald;
-7. Nginx и сертификаты Let's Encrypt для домена и демо-поддомена (продление — `certbot.timer`, после продления Nginx перечитывает сертификат);
+7. Nginx и сертификаты Let's Encrypt для домена и демо-поддомена, если он задан (продление — `certbot.timer`, после продления Nginx перечитывает сертификат);
 8. sudoers для `deploy`: ровно те команды, что нужны деплою.
 
 ## 2. Автообновление по релизам
@@ -87,6 +87,20 @@ gh release create v0.2.0 --generate-notes     # или Releases → Draft a new 
 
 Секреты приложения в GitHub не хранятся. Чтобы включить почту или Telegram, отредактируйте `/etc/loadwatch/env` на сервере и выполните `systemctl restart loadwatch-api` (runner и сводка подхватят файл сами при следующем запуске).
 
+### Бот Telegram для подключения чатов
+
+Кнопка «Подключить Telegram» работает через одного бота на весь сервер.
+
+1. В Telegram откройте @BotFather, выполните `/newbot`, задайте имя и логин бота (он оканчивается на `bot`) и скопируйте выданный токен.
+2. На сервере добавьте токен в `/etc/loadwatch/env` строкой `TELEGRAM_BOT_TOKEN=<токен>` и выполните `systemctl restart loadwatch-api`.
+3. Проверка: `GET /api/v1/channels/telegram/bot` (с токеном пользователя) вернёт `configured: true` и логин бота.
+
+Если `PUBLIC_BASE_URL` начинается с `https://` (на боевом сервере это так), вебхук регистрируется автоматически при каждом запуске API (`setWebhook` вызывается всегда: после перевыпуска токена в BotFather секрет вебхука меняется, а адрес остаётся тем же): бот отвечает на `/start` мгновенно, даже когда сайт никто не открыл. Регистрация идёт в фоне; если Telegram недоступен, она повторяется через 2, 5, 15, 30 и 60 секунд, а затем ещё раз не чаще раза в минуту при обращении к боту. Ошибки пишутся в журнал без токена и запуск не задерживают. Вебхук ведёт на `<PUBLIC_BASE_URL>/api/v1/telegram/webhook`, поэтому Nginx должен проксировать `/api/` на этот домен. Вручную ничего ставить не нужно, а чужой вебхук на этом боте будет заменён.
+
+Без `https://` в `PUBLIC_BASE_URL` (локальная разработка) сервер забирает команды опросом `getUpdates` при проверке кода на сайте. Если у бота задан вебхук, Telegram отвечает 409 (в журнале: «a webhook is set on this bot»; сервер сам его не снимает, чтобы локальный запуск с боевым токеном не отключил боевого бота) и подключение по ссылке не сработает: снимите его (`curl "https://api.telegram.org/bot<токен>/deleteWebhook"`). Один токен нельзя опрашивать из двух мест.
+
+В группах режим приватности бота (`/setprivacy`) значения не имеет: команды, адресованные боту (`/start@логин_бота код`), Telegram доставляет всегда.
+
 ## 3. Первый вход
 
 ```sh
@@ -97,7 +111,7 @@ ssh root@<IP> 'grep REGISTRATION_INVITE_CODE /etc/loadwatch/env'
 
 ## 4. Демо-сайт
 
-`demo_target` работает на `127.0.0.1:8081`, а снаружи доступен через Nginx по HTTPS на поддомене. LoadWatch тестирует его как обычный внешний сайт, поэтому защиту от SSRF ослаблять не нужно. Локальная команда подтверждения (`python -m loadwatch.verification.local`) на сервере не работает: она требует `ALLOW_PRIVATE_TARGETS=true` и сайт с локальным адресом, поэтому демо-сайт подтверждается TXT-записью.
+Демо-сайт необязателен: он ставится, только если при запуске `bootstrap-server.sh` задан `DEMO_DOMAIN`. `demo_target` работает на `127.0.0.1:8081`, а снаружи доступен через Nginx по HTTPS на поддомене. LoadWatch тестирует его как обычный внешний сайт, поэтому защиту от SSRF ослаблять не нужно. Локальная команда подтверждения (`python -m loadwatch.verification.local`) на сервере не работает: она требует `ALLOW_PRIVATE_TARGETS=true` и сайт с локальным адресом, поэтому демо-сайт подтверждается TXT-записью.
 
 Чтобы подтвердить владение демо-сайтом:
 
@@ -170,7 +184,7 @@ sudo -u postgres pg_dump loadwatch > backup.sql   # резервная копи�
 На сервере — `docker-compose.prod.yml` за Nginx хоста (`deploy/nginx-docker.conf`). Образы публикуются в GHCR при каждом релизе (`linux/amd64` и `linux/arm64`):
 
 ```sh
-LOADWATCH_IMAGE_PREFIX=ghcr.io/evgenybaulin/ LOADWATCH_TAG=0.1.0 \
+LOADWATCH_IMAGE_PREFIX=ghcr.io/evgenybaulin/ LOADWATCH_TAG=0.1.1 \
     docker compose -f docker-compose.prod.yml up -d --no-build
 ```
 

@@ -175,7 +175,7 @@ const items = computed<NavItem[]>(() => {
   /* Ширина пунктов по содержимому: длинная подпись («Уведомления») не обрезается даже при 320px. */
   .items li {
     flex: 1 1 auto;
-    min-width: 0;
+    min-width: 44px;
   }
 
   .item {

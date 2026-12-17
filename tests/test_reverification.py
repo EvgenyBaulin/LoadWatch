@@ -11,7 +11,7 @@ from loadwatch.config import Settings
 from loadwatch.db import utcnow
 from loadwatch.models import Site, User, VerificationStatus
 from loadwatch.services.site_service import SiteService
-from loadwatch.verification import VerificationOutcome, VerifierRegistry
+from loadwatch.verification import DnsTxtVerifier, VerificationOutcome, VerifierRegistry
 from tests.conftest import FakeDns, FakeVerifier
 
 DAY = timedelta(days=1)
@@ -214,3 +214,19 @@ def test_local_confirmation_is_revoked_when_private_targets_not_allowed(
     session.refresh(site)
     assert site.verification_status == VerificationStatus.UNVERIFIED.value
     assert fake_verifiers["dns"].calls == []
+
+
+def test_authoritative_phase_keeps_site_verified(
+    session: Session, make_settings: Callable[..., Settings], fake_dns: FakeDns
+) -> None:
+    """Рекурсивный резолвер ничего не видит (кэш), серверы зоны отдают токен."""
+    site = make_site(session, verified_days_ago=8)
+    token = site.verification_token
+    verifier = DnsTxtVerifier(lambda host: [], lambda host: [f"loadwatch-verify={token}"])
+    service = SiteService(
+        session, make_settings(reverify_days=7), VerifierRegistry([verifier]), fake_dns
+    )
+    [report] = service.reverify_due()
+    assert report.outcome is VerificationOutcome.VERIFIED
+    session.refresh(site)
+    assert site.verification_status == "verified"

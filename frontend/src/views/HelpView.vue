@@ -8,7 +8,7 @@ import type { LoadProfileType } from '@/api/types'
 const { t } = useI18n()
 
 const STEPS = ['add', 'verify', 'pick', 'run', 'schedule'] as const
-const GLOSSARY = ['rps', 'p50', 'p95', 'p99', 'errorRate', 'apdex', 'slo', 'ceiling', 'regression', 'saturated'] as const
+const GLOSSARY = ['rps', 'p50', 'p95', 'p99', 'errorRate', 'apdex', 'slo', 'ceiling', 'regression', 'ttfb', 'timings', 'saturated'] as const
 const SHAPES: LoadProfileType[] = ['constant', 'ramp_up', 'step']
 const TEMPLATE_IDS = ['quick_check', 'normal_day', 'gradual_growth', 'find_ceiling', 'login_flow', 'api_health'] as const
 const LIMITS = ['unverified', 'internal', 'limits', 'cooldown'] as const

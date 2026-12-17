@@ -263,14 +263,17 @@ export function stepToApi(s: StepForm): RequestStep {
     method: s.method,
     path: s.path.trim(),
     headers: fromPairs(s.headers),
-    expected_status: s.expectedStatus
-      .split(/[\s,]+/)
-      .map((part) => part.trim().toLowerCase())
-      .filter(Boolean),
     assert_contains: s.assertContains || null,
     extract: s.extract.filter((rule) => rule.var.trim() || rule.expr.trim()),
     think_ms: s.thinkMs || 0,
   }
+  // Пустое поле «Ожидаемые статусы» — значение по умолчанию (2xx и 3xx): поле не отправляем,
+  // пустой список сервер отклоняет.
+  const statuses = s.expectedStatus
+    .split(/[\s,]+/)
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean)
+  if (statuses.length) step.expected_status = statuses
   if (s.bodyType !== 'none') {
     let content: unknown
     if (s.bodyType === 'json') content = s.bodyText.trim() ? JSON.parse(s.bodyText) : {}

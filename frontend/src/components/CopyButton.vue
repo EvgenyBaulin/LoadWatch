@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // Кнопка «скопировать» с подтверждением для экранного диктора.
 
-import { ref } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from './Icon.vue'
 
 const props = defineProps<{ text: string; label?: string }>()
 const { t } = useI18n()
 const copied = ref(false)
+let timer: number | undefined
+onBeforeUnmount(() => window.clearTimeout(timer))
 
 async function copy(): Promise<void> {
   try {
@@ -22,7 +24,8 @@ async function copy(): Promise<void> {
     area.remove()
   }
   copied.value = true
-  window.setTimeout(() => (copied.value = false), 1600)
+  if (timer) window.clearTimeout(timer)
+  timer = window.setTimeout(() => (copied.value = false), 2000)
 }
 </script>
 

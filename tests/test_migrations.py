@@ -5,7 +5,7 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -71,4 +71,21 @@ def test_every_revision_loads_without_migration_context(migrated_database: str) 
     revisions = list(script.walk_revisions())
 
     assert revisions
-    assert script.get_heads() == ["0009"]
+    assert script.get_heads() == ["0010"]
+
+
+def test_telegram_links_migration_up_and_down(migrated_database: str) -> None:
+    config = alembic_config(migrated_database)
+    engine = create_engine(migrated_database)
+    tables = {"telegram_links", "telegram_update_cursors"}
+    try:
+        command.downgrade(config, "0009")
+        assert not tables & set(inspect(engine).get_table_names())
+        command.upgrade(config, "head")
+        names = set(inspect(engine).get_table_names())
+        assert tables <= names
+        columns = {c["name"] for c in inspect(engine).get_columns("telegram_links")}
+        assert {"code_hash", "chat_id", "chat_title", "chat_type", "linked_at"} <= columns
+    finally:
+        command.upgrade(config, "head")
+        engine.dispose()

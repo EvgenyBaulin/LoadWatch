@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Один шаг потока: метод, путь, заголовки, тело, извлечение переменных, проверки, пауза.
 
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { BodyType, ExtractSource } from '@/api/types'
 import type { FieldError } from '@/composables/useErrorText'
@@ -17,11 +17,28 @@ const props = defineProps<{
   index: number
   count: number
   errors: Record<string, FieldError>
+  /** Пользователь уже пробовал сохранить: пустой путь показывается как ошибка. */
+  submitted?: boolean
 }>()
 const emit = defineEmits<{ up: []; down: []; remove: [] }>()
 const step = defineModel<StepForm>({ required: true })
 const { t } = useI18n()
 const expanded = ref(true)
+
+// «Дополнительно» открыто сразу, если там уже что-то заполнено или есть ошибка в этих полях.
+const advancedFilled = computed(() => {
+  const s = step.value
+  return (
+    s.headers.length > 0 ||
+    s.bodyType !== 'none' ||
+    s.extract.length > 0 ||
+    s.expectedStatus.trim() !== '' ||
+    s.assertContains.trim() !== '' ||
+    Number(s.thinkMs) > 0
+  )
+})
+const advancedOpen = ref(advancedFilled.value)
+const ADVANCED_FIELDS = ['headers', 'body', 'extract', 'expected_status', 'assert_contains', 'think_ms']
 
 const BODY_TYPES: (BodyType | 'none')[] = ['none', 'json', 'form', 'raw']
 const SOURCES: ExtractSource[] = ['json', 'header', 'cookie', 'regex']
@@ -33,6 +50,21 @@ function err(field: string): FieldError | undefined {
   return props.errors[`${prefix.value}.${field}`]
 }
 
+// Ошибки полей, у которых нет своего места в форме (например, неизвестное поле), — списком внизу.
+const SHOWN = ['name', 'path', 'headers', 'body', 'expected_status', 'assert_contains', 'think_ms', 'extract']
+const otherErrors = computed(() =>
+  Object.entries(props.errors).filter(
+    ([path]) => path.startsWith(`${prefix.value}.`) && !SHOWN.some((f) => path.startsWith(`${prefix.value}.${f}`)),
+  ),
+)
+
+const advancedHasError = computed(() =>
+  Object.keys(props.errors).some((path) => ADVANCED_FIELDS.some((f) => path.startsWith(`${prefix.value}.${f}`))),
+)
+watch(advancedHasError, (has) => {
+  if (has) advancedOpen.value = true
+})
+
 const stepErrors = computed(() =>
   Object.entries(props.errors).filter(([path]) => path === prefix.value || path.startsWith(`${prefix.value}.`)),
 )
@@ -40,7 +72,8 @@ const stepErrors = computed(() =>
 const bodyJsonError = computed(() => (step.value.bodyType === 'json' ? jsonError(step.value.bodyText) : null))
 const pathRelativeError = computed(() => {
   const path = step.value.path.trim()
-  return path && !path.startsWith('/') ? t('editor.step.pathRelative') : null
+  if (!path) return props.submitted ? t('editor.step.pathRequired') : null
+  return path.startsWith('/') ? null : t('editor.step.pathRelative')
 })
 
 function addRule(): void {
@@ -106,6 +139,7 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
           <input
             v-model="step.path"
             name="path"
+            :data-step-path="index"
             class="input mono"
             maxlength="2000"
             required
@@ -113,97 +147,106 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
             :aria-invalid="Boolean(err('path') || pathRelativeError)"
           />
           <span v-if="pathRelativeError" class="field-error">{{ pathRelativeError }}</span>
-          <span v-if="err('path')" class="field-error">{{ err('path')?.text }} <span v-if="err('path')?.detail" class="muted">{{ err('path')?.detail }}</span></span>
+          <span v-if="err('path')" class="field-error">{{ err('path')?.text }}</span>
         </label>
       </div>
 
-      <KeyValueEditor
-        v-model="step.headers"
-        :legend="t('editor.step.headers')"
-        :key-placeholder="t('editor.step.headerName')"
-        :value-placeholder="t('editor.step.headerValue')"
-        :error="err('headers') ? `${err('headers')?.text} ${err('headers')?.detail ?? ''}` : undefined"
-      />
-
-      <fieldset class="stack-sm">
-        <legend>{{ t('editor.body.title') }}</legend>
-        <div class="row" role="radiogroup" :aria-label="t('editor.body.type')">
-          <label v-for="type in BODY_TYPES" :key="type" class="checkbox">
-            <input v-model="step.bodyType" type="radio" :name="`${id}-body-type`" :value="type" />
-            {{ t(BODY_TYPE_KEYS[type]) }}
-          </label>
-        </div>
-        <template v-if="step.bodyType === 'json' || step.bodyType === 'raw'">
-          <textarea
-            v-model="step.bodyText"
-            name="body_text"
-            class="textarea"
-            rows="5"
-            spellcheck="false"
-            :aria-label="t('editor.body.content')"
-            :aria-invalid="Boolean(bodyJsonError || err('body'))"
-            :placeholder="step.bodyType === 'json' ? t('editor.body.jsonPlaceholder') : t('editor.body.rawPlaceholder')"
+      <details class="advanced" :open="advancedOpen" @toggle="advancedOpen = ($event.target as HTMLDetailsElement).open">
+        <summary>
+          {{ t('editor.step.advanced') }}
+          <span class="muted small">{{ t('editor.step.advancedHint') }}</span>
+        </summary>
+        <div class="advanced-body">
+          <KeyValueEditor
+            v-model="step.headers"
+            :legend="t('editor.step.headers')"
+            :key-placeholder="t('editor.step.headerName')"
+            :value-placeholder="t('editor.step.headerValue')"
+            :error="err('headers')?.text"
           />
-          <span v-if="bodyJsonError" class="field-error" role="alert">{{ t('editor.body.invalidJson', { error: bodyJsonError }) }}</span>
-          <span v-else-if="step.bodyType === 'json' && step.bodyText.trim()" class="field-hint text-success">{{ t('editor.body.validJson') }}</span>
-        </template>
-        <KeyValueEditor
-          v-if="step.bodyType === 'form'"
-          v-model="step.bodyForm"
-          :legend="t('editor.body.formFields')"
-          :key-placeholder="t('editor.body.fieldName')"
-          :value-placeholder="t('editor.body.fieldValue')"
-        />
-        <label v-if="step.bodyType !== 'none'" class="field ct">
-          <span class="field-label">{{ t('editor.body.contentType') }}</span>
-          <input v-model="step.contentType" name="content_type" class="input mono" maxlength="200" :placeholder="t('editor.body.contentTypePlaceholder')" />
-        </label>
-        <span v-if="err('body')" class="field-error">{{ err('body')?.text }} <span v-if="err('body')?.detail" class="muted">{{ err('body')?.detail }}</span></span>
-      </fieldset>
 
-      <fieldset class="stack-sm">
-        <legend>{{ t('editor.extract.title') }}</legend>
-        <p class="field-hint hint-row">
-          {{ t('editor.extract.hint') }}
-          <HelpHint :term="t('editor.extract.title')" :text="t('help.fields.extract')" />
-        </p>
-        <div v-for="(rule, ri) in step.extract" :key="ri" class="extract-row">
-          <input v-model="rule.var" name="var" class="input mono" maxlength="50" :placeholder="t('editor.extract.var')" :aria-label="`${t('editor.extract.var')} ${ri + 1}`" :aria-invalid="Boolean(err(`extract.${ri}.var`))" />
-          <select v-model="rule.source" name="rule_source" class="select" :aria-label="`${t('editor.extract.source')} ${ri + 1}`">
-            <option v-for="src in SOURCES" :key="src" :value="src">{{ t(EXTRACT_SOURCE_KEYS[src]) }}</option>
-          </select>
-          <input v-model="rule.expr" name="expr" class="input mono" maxlength="500" :placeholder="t(EXPR_PLACEHOLDER[rule.source])" :aria-label="`${t('editor.extract.expr')} ${ri + 1}`" :aria-invalid="Boolean(err(`extract.${ri}.expr`))" />
-          <button type="button" class="btn btn-ghost btn-icon btn-sm" :aria-label="t('common.removeRow', { n: ri + 1 })" @click="removeRule(ri)">
-            <Icon name="trash" :size="13" />
-          </button>
-          <span v-if="err(`extract.${ri}.var`) || err(`extract.${ri}.expr`)" class="field-error full">
-            {{ (err(`extract.${ri}.var`) ?? err(`extract.${ri}.expr`))?.text }}
-          </span>
+          <fieldset class="stack-sm">
+            <legend>{{ t('editor.body.title') }}</legend>
+            <div class="row" role="radiogroup" :aria-label="t('editor.body.type')">
+              <label v-for="type in BODY_TYPES" :key="type" class="checkbox">
+                <input v-model="step.bodyType" type="radio" :name="`${id}-body-type`" :value="type" />
+                {{ t(BODY_TYPE_KEYS[type]) }}
+              </label>
+            </div>
+            <template v-if="step.bodyType === 'json' || step.bodyType === 'raw'">
+              <textarea
+                v-model="step.bodyText"
+                name="body_text"
+                class="textarea"
+                rows="5"
+                spellcheck="false"
+                :aria-label="t('editor.body.content')"
+                :aria-invalid="Boolean(bodyJsonError || err('body'))"
+                :placeholder="step.bodyType === 'json' ? t('editor.body.jsonPlaceholder') : t('editor.body.rawPlaceholder')"
+              />
+              <span v-if="bodyJsonError" class="field-error" role="alert">{{ t('editor.body.invalidJson', { error: bodyJsonError }) }}</span>
+              <span v-else-if="step.bodyType === 'json' && step.bodyText.trim()" class="field-hint text-success">{{ t('editor.body.validJson') }}</span>
+            </template>
+            <KeyValueEditor
+              v-if="step.bodyType === 'form'"
+              v-model="step.bodyForm"
+              :legend="t('editor.body.formFields')"
+              :key-placeholder="t('editor.body.fieldName')"
+              :value-placeholder="t('editor.body.fieldValue')"
+            />
+            <label v-if="step.bodyType !== 'none'" class="field ct">
+              <span class="field-label">{{ t('editor.body.contentType') }}</span>
+              <input v-model="step.contentType" name="content_type" class="input mono" maxlength="200" :placeholder="t('editor.body.contentTypePlaceholder')" />
+            </label>
+            <span v-if="err('body')" class="field-error">{{ err('body')?.text }}</span>
+          </fieldset>
+
+          <fieldset class="stack-sm">
+            <legend>{{ t('editor.extract.title') }}</legend>
+            <p class="field-hint hint-row">
+              {{ t('editor.extract.hint') }}
+              <HelpHint :term="t('editor.extract.title')" :text="t('help.fields.extract')" />
+            </p>
+            <div v-for="(rule, ri) in step.extract" :key="ri" class="extract-row">
+              <input v-model="rule.var" name="var" class="input mono" maxlength="50" :placeholder="t('editor.extract.var')" :aria-label="`${t('editor.extract.var')} ${ri + 1}`" :aria-invalid="Boolean(err(`extract.${ri}.var`))" />
+              <select v-model="rule.source" name="rule_source" class="select" :aria-label="`${t('editor.extract.source')} ${ri + 1}`">
+                <option v-for="src in SOURCES" :key="src" :value="src">{{ t(EXTRACT_SOURCE_KEYS[src]) }}</option>
+              </select>
+              <input v-model="rule.expr" name="expr" class="input mono" maxlength="500" :placeholder="t(EXPR_PLACEHOLDER[rule.source])" :aria-label="`${t('editor.extract.expr')} ${ri + 1}`" :aria-invalid="Boolean(err(`extract.${ri}.expr`))" />
+              <button type="button" class="btn btn-ghost btn-icon btn-sm" :aria-label="t('common.removeRow', { n: ri + 1 })" @click="removeRule(ri)">
+                <Icon name="trash" :size="13" />
+              </button>
+              <span v-if="err(`extract.${ri}.var`) || err(`extract.${ri}.expr`)" class="field-error full">
+                {{ (err(`extract.${ri}.var`) ?? err(`extract.${ri}.expr`))?.text }}
+              </span>
+            </div>
+            <div><button type="button" class="btn btn-sm" @click="addRule"><Icon name="plus" :size="12" />{{ t('editor.extract.add') }}</button></div>
+          </fieldset>
+
+          <div class="grid-checks">
+            <div class="field">
+              <LabelWithHint :for="`${id}-status`" :label="t('editor.step.expectedStatus')" :hint="t('help.fields.expectedStatus')" />
+              <input :id="`${id}-status`" v-model="step.expectedStatus" name="expected_status" class="input mono" :placeholder="t('editor.step.expectedStatusPlaceholder')" :aria-invalid="Boolean(err('expected_status'))" />
+              <span v-if="err('expected_status')" class="field-error">{{ err('expected_status')?.text }}</span>
+              <span v-else class="field-hint">{{ t('editor.step.expectedStatusHint') }}</span>
+            </div>
+            <label class="field">
+              <span class="field-label">{{ t('editor.step.assertContains') }}</span>
+              <input v-model="step.assertContains" name="assert_contains" class="input" maxlength="1000" :placeholder="t('editor.step.assertPlaceholder')" :aria-invalid="Boolean(err('assert_contains'))" />
+              <span v-if="err('assert_contains')" class="field-error">{{ err('assert_contains')?.text }}</span>
+            </label>
+            <label class="field">
+              <span class="field-label">{{ t('editor.step.thinkMs') }}</span>
+              <input v-model.number="step.thinkMs" name="think_ms" class="input num" type="number" min="0" max="60000" step="100" :aria-invalid="Boolean(err('think_ms'))" />
+              <span v-if="err('think_ms')" class="field-error">{{ err('think_ms')?.text }}</span>
+            </label>
+          </div>
         </div>
-        <div><button type="button" class="btn btn-sm" @click="addRule"><Icon name="plus" :size="12" />{{ t('editor.extract.add') }}</button></div>
-      </fieldset>
+      </details>
 
-      <div class="grid-checks">
-        <div class="field">
-          <LabelWithHint :for="`${id}-status`" :label="t('editor.step.expectedStatus')" :hint="t('help.fields.expectedStatus')" />
-          <input :id="`${id}-status`" v-model="step.expectedStatus" name="expected_status" class="input mono" :placeholder="t('editor.step.expectedStatusPlaceholder')" :aria-invalid="Boolean(err('expected_status'))" />
-          <span v-if="err('expected_status')" class="field-error">{{ err('expected_status')?.text }}</span>
-          <span v-else class="field-hint">{{ t('editor.step.expectedStatusHint') }}</span>
-        </div>
-        <label class="field">
-          <span class="field-label">{{ t('editor.step.assertContains') }}</span>
-          <input v-model="step.assertContains" name="assert_contains" class="input" maxlength="1000" :placeholder="t('editor.step.assertPlaceholder')" />
-        </label>
-        <label class="field">
-          <span class="field-label">{{ t('editor.step.thinkMs') }}</span>
-          <input v-model.number="step.thinkMs" name="think_ms" class="input num" type="number" min="0" max="60000" step="100" :aria-invalid="Boolean(err('think_ms'))" />
-          <span v-if="err('think_ms')" class="field-error">{{ err('think_ms')?.text }}</span>
-        </label>
-      </div>
-
-      <ul v-if="stepErrors.length" class="other-errors">
-        <li v-for="[path, e] in stepErrors" :key="path" class="field-error">
-          <code>{{ path }}</code> {{ e.text }} <span v-if="e.detail" class="muted">{{ e.detail }}</span>
+      <ul v-if="otherErrors.length" class="other-errors">
+        <li v-for="[path, e] in otherErrors" :key="path" class="field-error">
+          {{ e.text }}
         </li>
       </ul>
     </div>
@@ -298,6 +341,28 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
   align-self: end;
 }
 
+.advanced > summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--accent-text);
+  width: fit-content;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: baseline;
+}
+
+.advanced > summary .muted {
+  font-weight: 400;
+}
+
+.advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
 .extract-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 130px minmax(0, 2fr) auto;
@@ -319,7 +384,29 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
 
 @media (max-width: 720px) {
   .grid-main,
-  .extract-row {
+  .advanced > summary {
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--accent-text);
+  width: fit-content;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: baseline;
+}
+
+.advanced > summary .muted {
+  font-weight: 400;
+}
+
+.advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.extract-row {
     grid-template-columns: 1fr;
   }
 }

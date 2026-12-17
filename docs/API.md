@@ -13,7 +13,7 @@
   ```json
   {"error": {"code": "cooldown_active", "message": "Too soon after the previous test of this site", "details": {"retry_after": 120}}}
   ```
-  `code` — стабильный машинный код: фронтенд переводит по нему, текст `message` — только для разработчиков. При `rate_limited` и `cooldown_active` есть ещё заголовок `Retry-After`.
+  `code` — стабильный машинный код: фронтенд переводит по нему, текст `message` — только для разработчиков. При `rate_limited` и `cooldown_active` есть ещё заголовок `Retry-After` — целое число секунд (не меньше 1) до следующей разрешённой попытки; у `POST /sites/{id}/verify` лимит `VERIFY_RATE_LIMIT_PER_MINUTE` (по умолчанию 6 попыток в минуту на пользователя).
 - **Пагинация списков:** `?limit=20&offset=0` (limit ≤ 100), ответ `{"items": […], "total": N, "limit": 20, "offset": 0}`.
 - **Время** — ISO 8601 в UTC. В фильтрах периода (`from`, `to`) часовой пояс обязателен: `2026-01-01T00:00:00Z`.
 - **Чужие объекты** неотличимы от несуществующих: 404 `not_found`.
@@ -111,6 +111,13 @@
 | GET / POST | `/users/me/channels` | Каналы: `telegram`, `email`, `slack`, `discord`, `webhook` |
 | PUT / DELETE | `/users/me/channels/{id}` | Изменить, удалить |
 | POST | `/users/me/channels/{id}/test` | Тестовое уведомление → `{ok, error}` |
+| GET | `/channels/telegram/bot` | Бот сервера → `{configured, username, name, link}` (`link` — `https://t.me/<username>`, `null`, если логин неизвестен); имя берётся из `getMe` и кэшируется на 10 минут (если `getMe` не отвечает — `configured: true, username: null`) |
+| POST | `/channels/telegram/links` | Код подключения чата (201) → `{code, deep_link, group_command, expires_at}`. Код живёт 10 минут, у пользователя не больше 5 действующих кодов (старые гасятся), 10 запросов в минуту. Без токена — 409 `telegram_not_configured`; токен есть, но Telegram не отвечает — 503 `telegram_unavailable` |
+| POST | `/channels/telegram/links/status` | Тело `{code}` (код не в адресе, чтобы не попадать в журналы доступа) → `{status: pending\|linked\|expired, chat_id, chat_title, chat_type}`. Ожидающий код сначала забирает обновления бота. Код видит только создатель (иначе 404), 30 запросов в минуту |
+
+`POST /telegram/webhook` — служебный адрес только для Telegram (без входа, не входит в OpenAPI): принимает обновления бота при включённом режиме вебхука, проверяет заголовок `X-Telegram-Bot-Api-Secret-Token` (неверный или бот не настроен — одинаковый 403 `invalid_webhook_secret`), тело не больше 64 КБ (иначе 413 `payload_too_large`) и всегда отвечает 200. В режиме вебхука статус кода только читает базу, обновления приходят сами.
+
+Подключение Telegram: клиент создаёт код, открывает `deep_link` (в группе — отправляет `group_command`), опрашивает статус, а получив `linked`, создаёт канал обычным `POST /users/me/channels` с `{"type": "telegram", "config": {"chat_id": …}}`.
 
 ### Триггер из CI
 

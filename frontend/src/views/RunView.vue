@@ -13,6 +13,7 @@ import Icon from '@/components/Icon.vue'
 import MetricChart, { type SeriesDef } from '@/components/MetricChart.vue'
 import Panel from '@/components/Panel.vue'
 import RegressionFindings from '@/components/RegressionFindings.vue'
+import RunSummary from '@/components/RunSummary.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import StatPanel from '@/components/StatPanel.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -163,10 +164,14 @@ function codeTone(code: string): string {
   return 'badge-error'
 }
 
+// В заголовках и фразах мощность целая: «около 50», а не «50,2»; точное число остаётся в таблице.
+const roundRps = (value: number): number => (value >= 1 ? Math.round(value) : value)
+
 const stepLoad = computed(() => summary.value?.step_load ?? null)
 const stopReason = computed(() => {
   const reason = run.data.value?.stop_reason
-  if (!reason) return null
+  // Обычное завершение уже сказано в итоге выше.
+  if (!reason || !['failed', 'cancelled'].includes(run.data.value?.status ?? '')) return null
   const key = STOP_REASON_KEYS[reason]
   return key ? t(key) : reason
 })
@@ -224,18 +229,10 @@ const sloVerdict = computed(() => {
         </div>
       </header>
 
-      <p v-if="active" class="callout callout-info small" role="status">
-        {{ run.data.value.status === 'queued' ? t('run.queuedHint') : t('run.runningHint') }}
-      </p>
-      <p v-if="run.data.value.status === 'failed'" class="callout callout-error small" role="alert">
-        {{ t('run.failed', { reason: codeText(run.data.value.error) || t('errors.unknown') }) }}
-      </p>
-      <p v-if="run.data.value.generator_saturated" class="callout callout-warning small" role="alert">
-        <Icon name="warning" :size="14" />
-        {{ t('run.saturatedWarning') }}
-      </p>
+      <RunSummary :run="run.data.value" />
 
       <template v-if="summary">
+        <h2 class="details-title">{{ t('runSummary.details') }}</h2>
         <div class="panel-grid">
           <StatPanel v-for="stat in stats" :key="stat.title" class="span-3 compact-stat" :title="stat.title" :value="stat.value" :help="stat.help" />
         </div>
@@ -244,9 +241,9 @@ const sloVerdict = computed(() => {
           <Panel :title="t('run.sloTitle')" class="span-6">
             <div class="callout" :class="`callout-${sloVerdict.tone}`">{{ sloVerdict.text }}</div>
             <dl v-if="scenario" class="dl mt">
-              <dt>{{ t('editor.slo.p95') }}</dt>
+              <dt>{{ t('run.goalP95') }}</dt>
               <dd>{{ scenario.slo_p95_ms === null ? fmt.dash.value : fmt.ms(scenario.slo_p95_ms) }}</dd>
-              <dt>{{ t('editor.slo.errorRate') }}</dt>
+              <dt>{{ t('run.goalErrors') }}</dt>
               <dd>{{ scenario.slo_max_error_rate === null ? fmt.dash.value : fmt.percent(scenario.slo_max_error_rate) }}</dd>
             </dl>
           </Panel>
@@ -325,7 +322,7 @@ const sloVerdict = computed(() => {
               </thead>
               <tbody>
                 <tr v-for="e in summary.errors_top" :key="e.type">
-                  <td>{{ codeText(e.type) }} <code class="small">{{ e.type }}</code></td>
+                  <td>{{ codeText(e.type) }}</td>
                   <td class="num">{{ fmt.num(e.count, 0) }}</td>
                 </tr>
               </tbody>
@@ -368,7 +365,7 @@ const sloVerdict = computed(() => {
           <template #actions>
             <span class="small">
               {{ t('stat.ceiling') }}:
-              <strong>{{ stepLoad.ceiling_rps === null ? fmt.dash.value : stepLoad.ceiling_is_lower_bound ? t('stat.atLeast', { value: fmt.rps(stepLoad.ceiling_rps) }) : fmt.rps(stepLoad.ceiling_rps) }}</strong>
+              <strong>{{ stepLoad.ceiling_rps === null ? fmt.dash.value : stepLoad.ceiling_is_lower_bound ? t('stat.atLeast', { value: fmt.rps(roundRps(stepLoad.ceiling_rps)) }) : fmt.rps(roundRps(stepLoad.ceiling_rps)) }}</strong>
               — {{ STOP_REASON_KEYS[stepLoad.reason] ? t(STOP_REASON_KEYS[stepLoad.reason] ?? '') : stepLoad.reason }}
             </span>
           </template>
@@ -409,6 +406,11 @@ const sloVerdict = computed(() => {
 </template>
 
 <style scoped>
+.details-title {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-lg);
+}
+
 .compact-stat {
   min-height: 0;
 }

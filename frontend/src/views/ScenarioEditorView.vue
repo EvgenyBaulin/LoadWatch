@@ -4,7 +4,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { scenariosApi } from '@/api/endpoints'
+import { scenarioTemplatesApi, scenariosApi } from '@/api/endpoints'
 import type { DryRunOut, LoadProfileType, ScenarioOut, ScenarioTemplate } from '@/api/types'
 import DryRunResult from '@/components/editor/DryRunResult.vue'
 import StepEditor from '@/components/editor/StepEditor.vue'
@@ -72,6 +72,9 @@ const dryRunning = ref(false)
 const dryRun = ref<DryRunOut | null>(null)
 const dryRunError = ref<unknown>(null)
 const localError = ref<string | null>(null)
+const nameInvalid = ref(false)
+// Была попытка сохранить: пустые обязательные поля подсвечиваются.
+const attempted = ref(false)
 
 const errors = computed(() => fieldErrors(saveError.value))
 
@@ -111,6 +114,17 @@ onMounted(async () => {
   if (!scenarioId.value) {
     snapshot.value = serialize()
     templateBaseline.value = snapshot.value
+    // Со страницы сайта сюда приходят с готовым сценарием, который нужно поправить: ?template=<id>.
+    const wanted = typeof route.query.template === 'string' ? route.query.template : null
+    if (wanted) {
+      try {
+        const found = (await scenarioTemplatesApi.list()).find((tpl) => tpl.id === wanted)
+        // Медленный ответ не затирает то, что человек уже успел ввести.
+        if (found && serialize() === snapshot.value) await applyTemplate(found)
+      } catch {
+        // Не вышло загрузить заготовку: остаётся пустая форма и выбор готовых сценариев выше.
+      }
+    }
     return
   }
   try {
@@ -209,10 +223,12 @@ function secretChanges(): Record<string, string | null> {
 // ---- сохранение ----
 
 function validateLocally(): string | null {
-  if (!form.name.trim()) return t('editor.errors.nameRequired')
+  attempted.value = true
+  nameInvalid.value = !form.name.trim()
+  // Пустое название и пустой путь показываются под полем, а не общей плашкой.
+  if (nameInvalid.value || form.steps.some((step) => !step.path.trim().startsWith('/'))) return ''
   for (const [i, step] of form.steps.entries()) {
     if (step.bodyType === 'json' && jsonError(step.bodyText)) return t('editor.errors.stepJson', { n: i + 1 })
-    if (!step.path.trim().startsWith('/')) return t('editor.errors.stepPath', { n: i + 1 })
   }
   const names = form.steps.map((s) => s.name.trim())
   if (new Set(names).size !== names.length) return t('editor.errors.duplicateStepNames')
@@ -220,9 +236,20 @@ function validateLocally(): string | null {
   return null
 }
 
-async function save(): Promise<boolean> {
-  localError.value = validateLocally()
-  if (localError.value) return false
+// После неудачи фокус уходит на первое неверное поле формы.
+async function focusFirstInvalid(): Promise<void> {
+  await nextTick()
+  formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+}
+
+/** `stay` — остаться в редакторе после создания (нужно пробному прогону); иначе новый сценарий ведёт на страницу сайта. */
+async function save(options: { stay?: boolean } = {}): Promise<boolean> {
+  const problem = validateLocally()
+  localError.value = problem || null
+  if (problem !== null) {
+    void focusFirstInvalid()
+    return false
+  }
   saving.value = true
   saveError.value = null
   try {
@@ -237,11 +264,17 @@ async function save(): Promise<boolean> {
     const created = !scenarioId.value
     scenarioId.value = result.id
     applyScenario(result)
-    toasts.success(t('editor.saved'))
-    if (created) await router.replace(`/scenarios/${result.id}/edit`)
+    if (created && !options.stay) {
+      toasts.success(t('editor.createdNext'))
+      await router.push(`/sites/${result.site_id}`)
+    } else {
+      toasts.success(t('editor.saved'))
+      if (created) await router.replace(`/scenarios/${result.id}/edit`)
+    }
     return true
   } catch (err) {
     saveError.value = err
+    void focusFirstInvalid()
     return false
   } finally {
     saving.value = false
@@ -251,7 +284,7 @@ async function save(): Promise<boolean> {
 async function runDry(): Promise<void> {
   // Dry-run выполняет сохранённую версию — несохранённые правки сначала сохраняем.
   if (dirty.value || !scenarioId.value) {
-    if (!(await save())) return
+    if (!(await save({ stay: true }))) return
   }
   if (!scenarioId.value) return
   dryRunning.value = true
@@ -304,11 +337,12 @@ function profileErr(field: string): string | undefined {
     <TemplatePicker v-if="!scenarioId" :selected="chosenKey" @select="applyTemplate" />
     <ErrorMessage v-if="loadError" :error="loadError" />
     <Skeleton v-else-if="loading" :lines="6" :height="24" />
-    <form v-else ref="formEl" class="stack form-top" novalidate @submit.prevent="save">
+    <form v-else ref="formEl" class="stack form-top" novalidate @submit.prevent="save()">
       <header class="editor-head">
         <label class="field name-field">
           <span class="field-label">{{ t('editor.name') }}</span>
           <input
+            id="editor-name"
             ref="nameInput"
             v-model="form.name"
             name="form_name"
@@ -316,9 +350,11 @@ function profileErr(field: string): string | undefined {
             maxlength="100"
             required
             :placeholder="t('editor.namePlaceholder')"
-            :aria-invalid="Boolean(errors.name)"
+            :aria-invalid="Boolean(errors.name) || nameInvalid"
+            @input="nameInvalid = false"
           />
-          <span v-if="errors.name" class="field-error">{{ errors.name.text }}</span>
+          <span v-if="nameInvalid" class="field-error">{{ t('editor.errors.nameRequired') }}</span>
+          <span v-else-if="errors.name" class="field-error">{{ errors.name.text }}</span>
         </label>
         <div class="row">
           <span v-if="dirty" class="badge badge-warning">{{ t('editor.unsaved') }}</span>
@@ -469,6 +505,7 @@ function profileErr(field: string): string | undefined {
             :index="index"
             :count="form.steps.length"
             :errors="errors"
+            :submitted="attempted"
             @up="move(index, -1)"
             @down="move(index, 1)"
             @remove="removeStep(index)"
@@ -477,16 +514,16 @@ function profileErr(field: string): string | undefined {
         </div>
       </Panel>
 
-      <Panel :title="t('editor.slo.title')">
+      <Panel :title="t('editor.slo.title')" :description="t('editor.slo.explain')">
         <div class="form-grid">
           <div class="field">
             <LabelWithHint for="slo-p95" :label="t('editor.slo.p95')" :hint="t('help.fields.sloP95')" />
-            <input id="slo-p95" v-model.number="form.sloP95Ms" name="slo_p95_ms" class="input num" type="number" min="1" step="1" :placeholder="t('editor.optional')" :aria-invalid="Boolean(errors.slo_p95_ms)" />
+            <input id="slo-p95" v-model.number="form.sloP95Ms" name="slo_p95_ms" class="input num" type="number" min="1" step="1" placeholder="500" :aria-invalid="Boolean(errors.slo_p95_ms)" />
             <span v-if="errors.slo_p95_ms" class="field-error">{{ errors.slo_p95_ms.text }}</span>
           </div>
           <div class="field">
             <LabelWithHint for="slo-error" :label="t('editor.slo.errorRatePct')" :hint="t('help.fields.sloError')" />
-            <input id="slo-error" v-model.number="form.sloErrorPct" name="slo_error_pct" class="input num" type="number" min="0" max="100" step="0.1" :placeholder="t('editor.optional')" :aria-invalid="Boolean(errors.slo_max_error_rate)" />
+            <input id="slo-error" v-model.number="form.sloErrorPct" name="slo_error_pct" class="input num" type="number" min="0" max="100" step="0.1" placeholder="1" :aria-invalid="Boolean(errors.slo_max_error_rate)" />
             <span v-if="errors.slo_max_error_rate" class="field-error">{{ errors.slo_max_error_rate.text }}</span>
           </div>
           <div class="field">

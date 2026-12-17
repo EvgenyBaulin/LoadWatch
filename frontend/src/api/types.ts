@@ -286,6 +286,8 @@ export interface RunSummary extends StatsSummary {
   steps?: (StatsSummary & { name: string })[]
   stop_reason?: string | null
   step_load?: StepLoadResult
+  /** Цели сценария на момент запуска. */
+  slo?: { p95_ms?: number | null; max_error_rate?: number | null } | null
 }
 
 export interface SeriesPoint {
@@ -394,6 +396,28 @@ export interface ChannelOut {
 export interface ChannelTestOut {
   ok: boolean
   error: string | null
+}
+
+export interface TelegramBotInfo {
+  configured: boolean
+  username: string | null
+  name: string | null
+  /** Ссылка на бота вида https://t.me/<username>. */
+  link?: string | null
+}
+
+export interface TelegramLinkOut {
+  code: string
+  deep_link: string
+  group_command: string
+  expires_at: IsoDate
+}
+
+export interface TelegramLinkStatus {
+  status: 'pending' | 'linked' | 'expired'
+  chat_id: string | null
+  chat_title: string | null
+  chat_type: string | null
 }
 
 export interface TriggerTokenOut {

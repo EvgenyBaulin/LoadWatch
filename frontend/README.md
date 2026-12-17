@@ -35,7 +35,7 @@ src/
   components/   Panel, StatPanel, MetricChart, DataTable, Skeleton, EmptyState, ErrorMessage,
                 TopBar, SideNav, ThemeSwitcher, LanguageSwitcher, TimeRangePicker и др.;
                 site/ — панели карточки сайта; editor/ — конструктор шагов и результат dry-run
-  views/        страницы: вход, регистрация, сайты, карточка сайта, дашборд, история запусков,
+  views/        страницы: вход, регистрация, сайты, карточка сайта (путь первой проверки), обзор, история запусков,
                 запуск, редактор сценария, каналы и настройки
   styles/       tokens.css (дизайн-токены обеих тем), base.css (общие классы, шрифты подключаются в main.ts)
   utils/        модель формы сценария и преобразование в формат API

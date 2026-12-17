@@ -18,6 +18,9 @@ import type {
   RunSource,
   RunStatus,
   ScenarioIn,
+  TelegramBotInfo,
+  TelegramLinkOut,
+  TelegramLinkStatus,
   ScenarioTemplate,
   ScenarioOut,
   ScheduleIn,
@@ -107,4 +110,7 @@ export const channelsApi = {
   update: (id: string, body: ChannelIn) => http.put<ChannelOut>(`/users/me/channels/${id}`, body),
   remove: (id: string) => http.delete(`/users/me/channels/${id}`),
   test: (id: string) => http.post<ChannelTestOut>(`/users/me/channels/${id}/test`),
+  telegramBot: () => http.get<TelegramBotInfo>('/channels/telegram/bot'),
+  telegramLink: () => http.post<TelegramLinkOut>('/channels/telegram/links'),
+  telegramLinkStatus: (code: string) => http.post<TelegramLinkStatus>('/channels/telegram/links/status', { code }),
 }

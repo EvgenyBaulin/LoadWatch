@@ -55,6 +55,10 @@ def resolver_for(mapping: dict[str, list[str]]) -> ssrf.Resolver:
         "64:ff9b::7f00:1",  # NAT64 к 127.0.0.1
         "2002:7f00:1::1",  # 6to4 к 127.0.0.1
         "ff02::1",
+        "::127.0.0.1",  # IPv4-compatible
+        "::7f00:1",
+        "fec0::1",  # site-local
+        "2001:0:4136:e378:8000:63bf:80ff:fffe",  # Teredo к 127.0.0.1
     ],
 )
 def test_private_and_special_addresses_blocked(address: str) -> None:

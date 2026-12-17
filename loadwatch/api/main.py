@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -29,6 +30,7 @@ from loadwatch.config import Settings, get_settings
 from loadwatch.db import create_db_engine, create_session_factory
 from loadwatch.logging_setup import configure_logging, warn_about_unsafe_settings
 from loadwatch.notifications import NotifierRegistry
+from loadwatch.notifications.telegram_api import TelegramBotApi
 from loadwatch.security.ssrf import system_resolver
 from loadwatch.verification import default_registry
 
@@ -43,7 +45,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine = create_db_engine(settings)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Вебхук Telegram регистрируется в фоне: недоступный Telegram не задерживает запуск.
+        bot: TelegramBotApi = app.state.telegram_bot
+        if bot.webhook_mode:
+            threading.Thread(
+                target=bot.register_webhook_with_retry, name="telegram-webhook", daemon=True
+            ).start()
         yield
         engine.dispose()
 
@@ -75,6 +83,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.channel_test_rate_limiter = SlidingWindowRateLimiter(
         settings.channel_test_rate_limit_per_minute
+    )
+
+    app.state.telegram_bot = TelegramBotApi(settings)
+    app.state.telegram_link_create_rate_limiter = SlidingWindowRateLimiter(
+        settings.telegram_link_create_rate_limit_per_minute
+    )
+    app.state.telegram_link_status_rate_limiter = SlidingWindowRateLimiter(
+        settings.telegram_link_status_rate_limit_per_minute
     )
 
     register_error_handlers(app)

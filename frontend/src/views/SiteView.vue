@@ -1,39 +1,98 @@
 <script setup lang="ts">
-// Карточка сайта: верификация, сценарии, запуск, расписание, CI-триггер, удаление.
+// Страница сайта: путь первой проверки, подтверждение, сценарии, запуск, расписание, удаление.
+// Порядок блоков зависит от того, какой шаг пути сейчас актуален.
 
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { scenariosApi, sitesApi } from '@/api/endpoints'
-import type { SiteOut } from '@/api/types'
-import EmptyState from '@/components/EmptyState.vue'
+import { runsApi, scenariosApi, sitesApi } from '@/api/endpoints'
+import type { ScheduleOut, SiteOut } from '@/api/types'
 import ErrorMessage from '@/components/ErrorMessage.vue'
 import Icon from '@/components/Icon.vue'
 import Panel from '@/components/Panel.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
+import FirstCheckPath from '@/components/site/FirstCheckPath.vue'
 import RunNowPanel from '@/components/site/RunNowPanel.vue'
+import ScenariosPanel from '@/components/site/ScenariosPanel.vue'
 import SchedulePanel from '@/components/site/SchedulePanel.vue'
 import TriggerTokenPanel from '@/components/site/TriggerTokenPanel.vue'
 import VerificationPanel from '@/components/site/VerificationPanel.vue'
-import { useFormat } from '@/composables/useFormat'
 import { useResource } from '@/composables/useResource'
-import { PROFILE_TYPE_KEYS } from '@/i18n/labels'
-import type { LoadProfileType } from '@/api/types'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useToastStore } from '@/stores/toasts'
+
+type Block = 'verify' | 'scenarios' | 'run' | 'schedule'
 
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
-const fmt = useFormat()
 const toasts = useToastStore()
 const prefs = usePreferencesStore()
 const siteId = String(route.params.siteId)
 
 const site = useResource(() => sitesApi.get(siteId))
 const scenarios = useResource(() => scenariosApi.list(siteId))
+const finishedRuns = useResource(() => runsApi.list(siteId, { status: 'finished', limit: 1, offset: 0 }))
+const schedule = useResource(() => sitesApi.schedule(siteId))
 const scenarioList = computed(() => scenarios.data.value?.items ?? [])
+const scenariosPanel = ref<InstanceType<typeof ScenariosPanel> | null>(null)
+
+// Ссылка на панель задаётся функцией: она стоит внутри v-for, где обычный ref стал бы массивом.
+function setPanel(el: unknown): void {
+  scenariosPanel.value = (el as InstanceType<typeof ScenariosPanel> | null) ?? null
+}
+
+const verified = computed(() => site.data.value?.verification_status === 'verified')
+const scheduleEnabled = computed(() => schedule.data.value?.enabled === true)
+
+// Путь показываем, когда загружено всё, из чего он считается. Ошибка любого запроса прячет его,
+// чтобы не отправить человека на уже пройденный шаг.
+const pathReady = computed(
+  () =>
+    Boolean(site.data.value && scenarios.data.value && finishedRuns.data.value) &&
+    !schedule.loading.value &&
+    !schedule.error.value &&
+    schedule.data.value !== undefined,
+)
+
+// Порядок блоков считается один раз, когда всё загружено, и не меняется до перезагрузки страницы:
+// иначе блоки прыгали бы под руками после каждого сохранения.
+const order = ref<Block[] | null>(null)
+const keepPath = ref(false)
+
+function computeOrder(): Block[] {
+  if (!verified.value) return ['verify', 'scenarios', 'run', 'schedule']
+  if (!scenarioList.value.length) return ['scenarios', 'run', 'schedule', 'verify']
+  if ((finishedRuns.data.value?.total ?? 0) === 0) return ['run', 'scenarios', 'schedule', 'verify']
+  if (!scheduleEnabled.value) return ['schedule', 'run', 'scenarios', 'verify']
+  return ['run', 'scenarios', 'schedule', 'verify']
+}
+
+const loaded = computed(
+  () => Boolean(site.data.value) && !scenarios.loading.value && !finishedRuns.loading.value && !schedule.loading.value,
+)
+watch(
+  loaded,
+  (ready) => {
+    if (!ready || order.value) return
+    order.value = computeOrder()
+    // Путь, который был нужен при открытии страницы, остаётся и когда все шаги закрыты.
+    keepPath.value = pathReady.value
+  },
+  { immediate: true },
+)
+
+/** Прокручивает к блоку и переводит в него фокус, чтобы клавиатурный порядок не терялся. */
+async function goTo(id: string): Promise<void> {
+  await nextTick()
+  const el = document.getElementById(id)
+  if (!el) return
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+  const target = el.querySelector<HTMLElement>('button:not(:disabled), a[href], input, select, summary')
+  target?.focus({ preventScroll: true })
+}
 
 // Переход по ссылке вида /sites/:id#run-now: после загрузки страницы прокручиваем к панели.
 watch(
@@ -53,9 +112,8 @@ function onVerified(updated: SiteOut): void {
   site.data.value = updated
 }
 
-function profileLabel(type: unknown): string {
-  const key = PROFILE_TYPE_KEYS[type as LoadProfileType]
-  return key ? t(key) : String(type)
+function onScheduleSaved(saved: ScheduleOut): void {
+  schedule.data.value = saved
 }
 
 async function removeSite(): Promise<void> {
@@ -98,61 +156,56 @@ async function removeSite(): Promise<void> {
         </div>
       </header>
 
+      <FirstCheckPath
+        v-if="pathReady"
+        :site-id="siteId"
+        :verified="verified"
+        :scenarios="scenarioList"
+        :finished-runs="finishedRuns.data.value?.total ?? 0"
+        :schedule-enabled="scheduleEnabled"
+        :keep-when-done="keepPath"
+        @verify="goTo('verification')"
+        @pick="scenariosPanel?.openTemplates()"
+        @schedule="goTo('schedule')"
+      />
+
       <div class="panel-grid site-grid">
-        <VerificationPanel class="span-6" :site="site.data.value" @verified="onVerified" />
-        <RunNowPanel class="span-6" :site="site.data.value" :scenarios="scenarioList" />
+        <Skeleton v-if="!order" :lines="4" class="span-12" />
+        <template v-for="block in order ?? []" :key="block">
+          <VerificationPanel v-if="block === 'verify'" class="span-12" :site="site.data.value" :hide-intro="pathReady && !verified" @verified="onVerified" />
+          <ScenariosPanel
+            v-else-if="block === 'scenarios'"
+            :ref="setPanel"
+            class="span-12"
+            :site-id="siteId"
+            :verified="verified"
+            :scenarios="scenarioList"
+            :loading="scenarios.loading.value && !scenarios.data.value"
+            :load-error="scenarios.error.value"
+            @reload="scenarios.reload(true)"
+          />
+          <Panel v-else-if="block === 'run' && !verified" id="run-now" class="span-12" :title="t('runNow.title')">
+            <p class="muted small locked">{{ t('site.afterVerify') }}</p>
+          </Panel>
+          <Panel v-else-if="block === 'schedule' && !verified" id="schedule" class="span-12" :title="t('schedule.title')">
+            <p class="muted small locked">{{ t('site.afterVerify') }}</p>
+          </Panel>
+          <RunNowPanel v-else-if="block === 'run'" class="span-12" :site="site.data.value" :scenarios="scenarioList" @add-template="scenariosPanel?.openTemplates()" />
+          <SchedulePanel
+            v-else
+            class="span-12"
+            :site-id="siteId"
+            :scenarios="scenarioList"
+            @add-template="scenariosPanel?.openTemplates()"
+            @saved="onScheduleSaved"
+          />
+        </template>
 
-        <Panel :title="t('site.scenariosTitle')" class="span-12" flush>
-          <template #actions>
-            <RouterLink :to="`/sites/${siteId}/scenarios/new`" class="btn btn-sm btn-primary">
-              <Icon name="plus" :size="12" />{{ t('site.newScenario') }}
-            </RouterLink>
-          </template>
-          <div v-if="scenarios.loading.value" class="pad"><Skeleton :lines="3" /></div>
-          <div v-else-if="scenarios.error.value" class="pad">
-            <ErrorMessage :error="scenarios.error.value" retry @retry="scenarios.reload()" />
-          </div>
-          <EmptyState v-else-if="!scenarioList.length" :title="t('site.noScenariosTitle')" :text="t('site.noScenariosText')" compact>
-            <RouterLink :to="`/sites/${siteId}/scenarios/new`" class="btn btn-primary">{{ t('site.createFromTemplate') }}</RouterLink>
-          </EmptyState>
-          <div v-else class="table-wrap">
-            <table class="table">
-              <caption class="sr-only">{{ t('site.scenariosTitle') }}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{{ t('site.scenarioName') }}</th>
-                  <th scope="col">{{ t('site.scenarioProfile') }}</th>
-                  <th scope="col" class="num">{{ t('site.scenarioSteps') }}</th>
-                  <th scope="col">{{ t('site.scenarioSlo') }}</th>
-                  <th scope="col">{{ t('site.scenarioUpdated') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="s in scenarioList" :key="s.id">
-                  <td>
-                    <RouterLink :to="`/scenarios/${s.id}/edit`">{{ s.name }}</RouterLink>
-                    <span v-if="s.missing_secrets.length" class="badge badge-warning secret-badge">
-                      {{ t('site.missingSecrets', { n: s.missing_secrets.length }, s.missing_secrets.length) }}
-                    </span>
-                  </td>
-                  <td>{{ profileLabel(s.load_profile.type) }}</td>
-                  <td class="num">{{ s.flow.length }}</td>
-                  <td class="small">
-                    <template v-if="s.slo_p95_ms !== null || s.slo_max_error_rate !== null">
-                      <span v-if="s.slo_p95_ms !== null">{{ t('site.sloP95', { value: fmt.ms(s.slo_p95_ms) }) }}</span>
-                      <span v-if="s.slo_max_error_rate !== null">{{ s.slo_p95_ms !== null ? ', ' : '' }}{{ t('site.sloErrors', { value: fmt.percent(s.slo_max_error_rate) }) }}</span>
-                    </template>
-                    <span v-else class="muted">{{ t('site.noSlo') }}</span>
-                  </td>
-                  <td class="small muted">{{ fmt.relative(s.updated_at) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </Panel>
-
-        <SchedulePanel class="span-6" :site-id="siteId" :scenarios="scenarioList" />
-        <TriggerTokenPanel class="span-6" :site-id="siteId" />
+        <details class="dev span-12">
+          <summary>{{ t('site.devTitle') }}</summary>
+          <p class="small muted dev-text">{{ t('site.devText') }}</p>
+          <TriggerTokenPanel :site-id="siteId" />
+        </details>
 
         <Panel :title="t('site.dangerTitle')" class="span-12">
           <div class="row-between">
@@ -178,11 +231,18 @@ async function removeSite(): Promise<void> {
   font-size: var(--fs-xl);
 }
 
-.pad {
-  padding: var(--space-3);
+.locked {
+  margin: 0;
 }
 
-.secret-badge {
-  margin-left: var(--space-2);
+.dev summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: var(--space-2) 0;
+  width: fit-content;
+}
+
+.dev-text {
+  margin: 0 0 var(--space-2);
 }
 </style>

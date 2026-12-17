@@ -19,6 +19,8 @@ export function useLoadText() {
 
   const requests = (n: number): string => plural(tk('units.requests'), Math.round(n))
   const perSecond = (n: number): string => plural(tk('units.requestsPerSecond'), n)
+  /** «из 1 050 запросов»: форма после предлога «из». */
+  const ofRequests = (n: number): string => plural(tk('units.ofRequests'), Math.round(n))
   const seconds = (n: number): string => plural(tk('units.seconds'), n)
   const stepCount = (n: number): string => plural(tk('units.steps'), n)
 
@@ -90,5 +92,5 @@ export function useLoadText() {
     return out
   }
 
-  return { requests, perSecond, seconds, stepCount, cardLine, sentences }
+  return { requests, ofRequests, perSecond, seconds, stepCount, cardLine, sentences }
 }

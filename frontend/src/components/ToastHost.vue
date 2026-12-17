@@ -23,13 +23,24 @@ const { t } = useI18n()
 <style scoped>
 .toasts {
   position: fixed;
-  right: var(--space-3);
+  /* Внизу слева, правее боковой панели: не закрывает главные кнопки справа вверху. */
+  left: calc(var(--nav-width) + var(--space-3));
   bottom: var(--space-3);
   z-index: 50;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-width: min(380px, calc(100vw - 24px));
+  max-width: min(380px, calc(100vw - var(--nav-width) - 24px));
+}
+
+/* На телефонах панель внизу: уведомления стоят над ней. */
+@media (max-width: 640px) {
+  .toasts {
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: calc(var(--bottom-nav-height) + var(--space-3));
+    max-width: none;
+  }
 }
 
 .toast {

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // Каналы уведомлений (CRUD, тестовая отправка) и личные настройки (язык, пояс, дайджест).
 
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { channelsApi } from '@/api/endpoints'
 import type { ChannelEvent, ChannelIn, ChannelOut, ChannelType, Locale } from '@/api/types'
+import TelegramConnect from '@/components/channels/TelegramConnect.vue'
 import CopyButton from '@/components/CopyButton.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
@@ -14,7 +15,7 @@ import Skeleton from '@/components/Skeleton.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { useResource } from '@/composables/useResource'
 import { tk } from '@/i18n'
-import { CHANNEL_EVENT_KEYS, CHANNEL_TYPE_KEYS } from '@/i18n/labels'
+import { CHANNEL_EVENT_HINT_KEYS, CHANNEL_EVENT_KEYS, CHANNEL_TYPE_KEYS } from '@/i18n/labels'
 import { useAuthStore } from '@/stores/auth'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useToastStore } from '@/stores/toasts'
@@ -38,6 +39,12 @@ const CONFIG_FIELD: Record<ChannelType, { key: string; label: string; placeholde
 }
 
 const channels = useResource(() => channelsApi.list())
+const bot = useResource(() => channelsApi.telegramBot())
+const botName = computed(() => (bot.data.value?.configured && bot.data.value.username ? `@${bot.data.value.username}` : ''))
+const botLink = computed(() => {
+  const url = bot.data.value?.link ?? (bot.data.value?.username ? `https://t.me/${bot.data.value.username}` : null)
+  return url && /^https:\/\//i.test(url) ? url : null
+})
 
 interface ChannelFormState {
   id: string | null
@@ -59,6 +66,10 @@ const formError = ref<unknown>(null)
 const signingSecret = ref<string | null>(null)
 const testResults = ref<Record<string, { ok: boolean; error: string | null } | 'pending'>>({})
 const formFields = computed(() => fieldErrors(formError.value))
+// Результат последнего сохранения: для Telegram сюда попадает итог автоматического теста.
+const savedNote = ref<{ tone: 'ok' | 'warn'; text: string } | null>(null)
+const chatIdError = ref<string | null>(null)
+const formEl = ref<HTMLElement | null>(null)
 const field = computed(() => CONFIG_FIELD[form.type])
 // Секретное поле при редактировании можно оставить пустым — сервер сохранит прежнее значение.
 const keepsSecret = computed(() => form.id !== null && field.value.secret)
@@ -66,7 +77,15 @@ const keepsSecret = computed(() => form.id !== null && field.value.secret)
 function openCreate(): void {
   Object.assign(form, blankForm())
   formError.value = null
+  chatIdError.value = null
+  savedNote.value = null
   formOpen.value = true
+}
+
+// Имя по умолчанию для Telegram: пользователь может его поменять.
+function onTelegramLinked(title: string | null): void {
+  chatIdError.value = null
+  if (!form.name.trim() && title) form.name = t('channels.telegram.defaultName', { title })
 }
 
 function openEdit(channel: ChannelOut): void {
@@ -80,30 +99,67 @@ function openEdit(channel: ChannelOut): void {
     enabled: channel.enabled,
   })
   formError.value = null
+  chatIdError.value = null
+  savedNote.value = null
   formOpen.value = true
 }
 
+const CHAT_ID_RE = /^-?\d+$/
+
+/** Проверка ID чата словами; null — всё в порядке. */
+function validateChatId(): string | null {
+  if (form.type !== 'telegram') return null
+  const value = form.value.trim()
+  if (!value) return form.id ? null : t('channels.telegram.idRequired')
+  return CHAT_ID_RE.test(value) ? null : t('channels.telegram.idInvalid')
+}
+
 async function save(): Promise<void> {
+  chatIdError.value = validateChatId()
+  if (chatIdError.value) {
+    await nextTick()
+    formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+    return
+  }
   saving.value = true
   formError.value = null
+  savedNote.value = null
   const config: Record<string, string> = {}
   if (form.value.trim()) config[field.value.key] = form.value.trim()
   const body: ChannelIn = { type: form.type, name: form.name.trim(), config, events: form.events, enabled: form.enabled }
   try {
+    let savedId = form.id
     if (form.id) {
       await channelsApi.update(form.id, body)
       toasts.success(t('channels.saved'))
     } else {
       const created = await channelsApi.create(body)
+      savedId = created.id
       signingSecret.value = created.signing_secret ?? null
       toasts.success(t('channels.created'))
     }
+    const wasTelegram = form.type === 'telegram'
     formOpen.value = false
     await channels.reload(true)
+    if (wasTelegram && savedId) await testAfterSave(savedId)
   } catch (err) {
     formError.value = err
+    await nextTick()
+    formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   } finally {
     saving.value = false
+  }
+}
+
+/** Telegram проверяем сразу после сохранения, чтобы человек не гадал, дойдёт ли сообщение. */
+async function testAfterSave(id: string): Promise<void> {
+  try {
+    const result = await channelsApi.test(id)
+    savedNote.value = result.ok
+      ? { tone: 'ok', text: t('channels.telegram.savedOk') }
+      : { tone: 'warn', text: t('channels.telegram.savedFail', { reason: t('channels.telegram.reason') }) }
+  } catch (err) {
+    savedNote.value = { tone: 'warn', text: t('channels.telegram.savedFail', { reason: errorText(err).replace(/[.\s]+$/, '') }) }
   }
 }
 
@@ -176,7 +232,7 @@ const weekdays = computed(() => {
   const f = new Intl.DateTimeFormat(locale.value, { weekday: 'long', timeZone: 'UTC' })
   return Array.from({ length: 7 }, (_, i) => f.format(new Date(Date.UTC(2024, 0, 1 + i))))
 })
-const hourFormat = computed(() => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }))
+const hourFormat = computed(() => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' }))
 const hours = computed(() => Array.from({ length: 24 }, (_, h) => hourFormat.value.format(new Date(Date.UTC(2024, 0, 1, h)))))
 
 async function saveSettings(): Promise<void> {
@@ -212,7 +268,7 @@ async function saveSettings(): Promise<void> {
         </button>
       </template>
 
-      <form v-if="formOpen" class="channel-form stack" novalidate @submit.prevent="save">
+      <form v-if="formOpen" ref="formEl" class="channel-form stack" novalidate @submit.prevent="save">
         <h3>{{ form.id ? t('channels.editTitle') : t('channels.createTitle') }}</h3>
         <div class="form-grid">
           <label class="field">
@@ -226,7 +282,7 @@ async function saveSettings(): Promise<void> {
             <input v-model="form.name" name="form_name" class="input" maxlength="100" required :aria-invalid="Boolean(formFields.name)" />
             <span v-if="formFields.name" class="field-error">{{ formFields.name.text }}</span>
           </label>
-          <label class="field">
+          <label v-if="form.type !== 'telegram'" class="field">
             <span class="field-label">{{ t(field.label) }}</span>
             <input
               v-model="form.value"
@@ -238,23 +294,26 @@ async function saveSettings(): Promise<void> {
             />
           </label>
         </div>
-        <div v-if="form.type === 'telegram'" class="callout callout-info small">
-          <div class="stack-sm">
-            <strong>{{ t('channels.telegramHowTo.title') }}</strong>
-            <ol class="howto">
-              <li>{{ t('channels.telegramHowTo.step1') }}</li>
-              <li>{{ t('channels.telegramHowTo.step2') }}</li>
-              <li>{{ t('channels.telegramHowTo.step3') }}</li>
-            </ol>
-          </div>
-        </div>
+        <TelegramConnect
+          v-if="form.type === 'telegram'"
+          v-model="form.value"
+          :bot="bot.data.value"
+          :bot-loading="bot.loading.value"
+          :bot-error="bot.error.value"
+          :id-error="chatIdError"
+          @linked="onTelegramLinked"
+          @reload-bot="bot.reload()"
+        />
         <p v-if="form.type === 'webhook' && !form.id" class="field-hint">{{ t('channels.webhookHint') }}</p>
         <fieldset>
           <legend>{{ t('channels.eventsLegend') }}</legend>
           <div class="events">
-            <label v-for="event in EVENTS" :key="event" class="checkbox">
+            <label v-for="event in EVENTS" :key="event" class="event">
               <input v-model="form.events" name="events" type="checkbox" :value="event" />
-              {{ t(CHANNEL_EVENT_KEYS[event]) }}
+              <span>
+                {{ t(CHANNEL_EVENT_KEYS[event]) }}
+                <span class="field-hint block">{{ t(CHANNEL_EVENT_HINT_KEYS[event]) }}</span>
+              </span>
             </label>
           </div>
         </fieldset>
@@ -270,6 +329,18 @@ async function saveSettings(): Promise<void> {
           <button type="button" class="btn" @click="formOpen = false">{{ t('common.cancel') }}</button>
         </div>
       </form>
+
+      <p v-if="botName && !formOpen" class="bot-line small muted">
+        <i18n-t keypath="channels.telegram.botLine" tag="span">
+          <template #bot>
+            <a v-if="botLink" :href="botLink" target="_blank" rel="noopener">{{ botName }}</a>
+            <strong v-else>{{ botName }}</strong>
+          </template>
+        </i18n-t>
+      </p>
+      <p v-if="savedNote" class="callout small saved-note" :class="savedNote.tone === 'ok' ? 'callout-success' : 'callout-warning'" role="status" aria-live="polite">
+        {{ savedNote.text }}
+      </p>
 
       <div v-if="channels.loading.value && !channels.data.value" class="pad"><Skeleton :lines="3" /></div>
       <div v-else-if="channels.error.value" class="pad">
@@ -299,7 +370,6 @@ async function saveSettings(): Promise<void> {
               </template>
               <template v-else>
                 <span class="text-error">{{ t('channels.testFailed') }}</span>
-                <span class="mono muted"> {{ (testResults[channel.id] as { error: string | null }).error }}</span>
               </template>
             </p>
           </div>
@@ -390,13 +460,44 @@ async function saveSettings(): Promise<void> {
 
 .events {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--space-2);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
 }
 
-.howto {
+@media (max-width: 900px) {
+  .events {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .events {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.event {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  font-size: var(--fs-base);
+}
+
+.event input {
+  margin-top: 3px;
+}
+
+.block {
+  display: block;
+}
+
+.bot-line {
   margin: 0;
-  padding-left: var(--space-4);
+  padding: var(--space-2) var(--space-3) 0;
+}
+
+.saved-note {
+  margin: var(--space-2) var(--space-3) 0;
 }
 
 .channel-list {

@@ -238,7 +238,9 @@ def test_verify_rate_limited(make_client: Callable[..., TestClient]) -> None:
     url = f"/api/v1/sites/{site['id']}/verify"
     for _ in range(2):
         assert client.post(url, json={"method": "dns"}, headers=headers).status_code == 200
-    assert_error(client.post(url, json={"method": "dns"}, headers=headers), 429, "rate_limited")
+    response = client.post(url, json={"method": "dns"}, headers=headers)
+    assert_error(response, 429, "rate_limited")
+    assert 1 <= int(response.headers["Retry-After"]) <= 60
 
 
 def test_long_hostname_name_is_truncated(client: TestClient, owner: dict[str, str]) -> None:

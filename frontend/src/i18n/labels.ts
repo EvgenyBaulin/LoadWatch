@@ -48,6 +48,8 @@ export const ERROR_KEYS: Record<string, string> = {
   forbidden: tk('errors.forbidden'),
   payload_too_large: tk('errors.payload_too_large'),
   stale_heartbeat: tk('errors.stale_heartbeat'),
+  telegram_not_configured: tk('errors.telegram_not_configured'),
+  telegram_unavailable: tk('errors.telegram_unavailable'),
 }
 
 export const VERIFICATION_REASON_KEYS: Record<string, string> = {
@@ -114,6 +116,16 @@ export const CHANNEL_EVENT_KEYS: Record<ChannelEvent, string> = {
   digest: tk('channels.events.digest'),
 }
 
+/** Пояснение к событию в форме канала: одна строка под названием. */
+export const CHANNEL_EVENT_HINT_KEYS: Record<ChannelEvent, string> = {
+  regression: tk('channels.eventHints.regression'),
+  slo_breach: tk('channels.eventHints.slo_breach'),
+  run_failed: tk('channels.eventHints.run_failed'),
+  site_unverified: tk('channels.eventHints.site_unverified'),
+  recovery: tk('channels.eventHints.recovery'),
+  digest: tk('channels.eventHints.digest'),
+}
+
 export const ALERT_TYPE_KEYS: Record<AlertType, string> = {
   regression: tk('alerts.types.regression'),
   slo_breach: tk('alerts.types.slo_breach'),
@@ -139,6 +151,15 @@ export const STOP_REASON_KEYS: Record<string, string> = {
   generator_saturated: tk('run.stopReason.generator_saturated'),
   max_steps_reached: tk('run.stopReason.max_steps_reached'),
   incomplete: tk('run.stopReason.incomplete'),
+}
+
+/** Причины, по которым запуск не удалось выполнить (`run.error`, кроме общих кодов ошибок API). */
+export const RUN_FAILURE_KEYS: Record<string, string> = {
+  dns_error: tk('runFailure.dns_error'),
+  invalid_flow: tk('runFailure.invalid_flow'),
+  invalid_load_profile: tk('runFailure.invalid_load_profile'),
+  missing_secret: tk('runFailure.missing_secret'),
+  scenario_not_found: tk('runFailure.scenario_not_found'),
 }
 
 /** Типы ошибок запросов (из сводки и dry-run). */

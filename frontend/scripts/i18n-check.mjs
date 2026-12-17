@@ -59,7 +59,7 @@ const patterns = [
 // быть в обеих локалях, а любой другой ключ в этих поддеревьях считается неиспользуемым.
 const TEMPLATE_IDS = ['quick_check', 'normal_day', 'gradual_growth', 'find_ceiling', 'login_flow', 'api_health']
 const TEMPLATES_NEED_EDITING = ['login_flow', 'api_health']
-const GLOSSARY_IDS = ['rps', 'p50', 'p95', 'p99', 'errorRate', 'apdex', 'slo', 'ceiling', 'regression', 'saturated']
+const GLOSSARY_IDS = ['rps', 'p50', 'p95', 'p99', 'errorRate', 'apdex', 'slo', 'ceiling', 'regression', 'ttfb', 'timings', 'saturated']
 const STEP_IDS = ['add', 'verify', 'pick', 'run', 'schedule']
 const LIMIT_IDS = ['unverified', 'internal', 'limits', 'cooldown']
 const LOAD_SHAPE_IDS = ['constant', 'ramp_up', 'step']

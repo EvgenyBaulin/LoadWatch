@@ -6,7 +6,7 @@
 
 > **LoadWatch** is a self-hosted service that monitors website performance with scheduled load tests. It verifies site ownership, runs multi-step scenarios (constant, ramp-up and step load) from an asyncio load generator with SSRF protection, keeps the history of p50/p95/p99, error rate, Apdex and capacity, detects regressions against a rolling baseline and alerts via Telegram, e-mail, Slack, Discord or webhooks. Python 3.12 · FastAPI · SQLAlchemy 2 · PostgreSQL · Vue 3. Fits a 1 vCPU / 1 GB VPS.
 
-**Демо:** <https://loadwatch.tarakan-tuc.ru> · документация API (ReDoc): <https://loadwatch.tarakan-tuc.ru/api/v1/redoc> · демо-сайт для тестов: <https://demo.loadwatch.tarakan-tuc.ru>
+**Демо:** <https://loadwatch.tarakan-tuc.ru> · документация API (ReDoc): <https://loadwatch.tarakan-tuc.ru/api/v1/redoc>
 
 ## Что это
 

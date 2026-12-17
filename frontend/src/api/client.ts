@@ -12,13 +12,16 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly details: unknown
+  /** Секунды из заголовка `Retry-After` (или `details.retry_after`); null, если сервер их не назвал. */
+  readonly retryAfter: number | null
 
-  constructor(status: number, code: string, message: string, details?: unknown) {
+  constructor(status: number, code: string, message: string, details?: unknown, retryAfter: number | null = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.details = details
+    this.retryAfter = retryAfter ?? retryAfterFromDetails(details)
   }
 
   /** Ошибки валидации полей (422 validation_error). */
@@ -29,6 +32,20 @@ export class ApiError extends Error {
         typeof item === 'object' && item !== null && Array.isArray((item as ValidationIssue).loc),
     )
   }
+}
+
+function retryAfterFromDetails(details: unknown): number | null {
+  if (typeof details !== 'object' || details === null || !('retry_after' in details)) return null
+  const value = Number((details as { retry_after: unknown }).retry_after)
+  return Number.isFinite(value) && value >= 0 ? value : null
+}
+
+/** `Retry-After` в секундах; дата HTTP не поддерживается (сервер присылает число). */
+function retryAfterFromHeader(response: Response): number | null {
+  const raw = response.headers.get('Retry-After')
+  if (raw === null || raw.trim() === '') return null
+  const value = Number(raw)
+  return Number.isFinite(value) && value >= 0 ? Math.ceil(value) : null
 }
 
 // Хранение токена: localStorage (решение задокументировано в README фронтенда).
@@ -140,7 +157,7 @@ async function toApiError(response: Response, hadToken: boolean): Promise<ApiErr
     // Токен истёк или отозван: выходим и показываем вход.
     unauthorizedHandler?.()
   }
-  return new ApiError(response.status, code, message, details)
+  return new ApiError(response.status, code, message, details, retryAfterFromHeader(response))
 }
 
 export async function request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {

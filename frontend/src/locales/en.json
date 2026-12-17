@@ -11,7 +11,7 @@
     "register": "Create account",
     "sites": "Sites",
     "site": "Site settings",
-    "dashboard": "Dashboard",
+    "dashboard": "Overview",
     "runs": "Run history",
     "run": "Run",
     "scenarioNew": "New scenario",
@@ -23,9 +23,9 @@
   "nav": {
     "main": "Main navigation",
     "sites": "Sites",
-    "dashboard": "Dashboard",
+    "dashboard": "Overview",
     "runs": "Runs",
-    "siteSettings": "Site",
+    "siteSettings": "Settings",
     "channels": "Notifications",
     "help": "Help"
   },
@@ -53,7 +53,8 @@
     "requestsPerSecond": "{n} request per second | {n} requests per second",
     "perSecond": "request per second | requests per second",
     "seconds": "{n} second | {n} seconds",
-    "steps": "{n} load step | {n} load steps"
+    "steps": "{n} load step | {n} load steps",
+    "ofRequests": "of {n} request | of {n} requests"
   },
   "language": {
     "switch": "Interface language",
@@ -92,81 +93,85 @@
     }
   },
   "errors": {
-    "unknown": "Something went wrong. Please try again.",
-    "network_error": "Cannot reach the server. Check your connection.",
-    "not_authenticated": "Your session has expired. Please sign in again.",
-    "invalid_credentials": "Wrong email or password.",
-    "email_taken": "An account with this email already exists.",
-    "registration_closed": "Registration on this server is closed.",
-    "invalid_invite_code": "The invite code is not valid.",
-    "rate_limited": "Too many attempts.",
-    "retryAfter": "{message} Try again in {seconds} s.",
-    "not_found": "Not found or you have no access.",
-    "invalid_site_url": "Enter a valid http(s) site address.",
-    "target_forbidden": "This address points to a private or forbidden network and cannot be tested.",
-    "site_exists": "This site has already been added.",
-    "verification_failed": "Ownership could not be confirmed.",
+    "unknown": "Something went wrong. Wait a minute and try again. If that does not help, reload the page.",
+    "network_error": "Cannot reach the server. Check your internet connection and try again.",
+    "not_authenticated": "Your session has ended. Sign in again.",
+    "invalid_credentials": "The email or password did not match. Check them and try again.",
+    "email_taken": "An account with this email already exists. Sign in or use another address.",
+    "registration_closed": "Registration on this server is closed. Ask the service owner for an invitation.",
+    "invalid_invite_code": "The invite code did not work. Check it or ask for a new one.",
+    "rate_limited": "Too many attempts in a row. Wait a little and try again.",
+    "not_found": "This does not exist, or you have no access to it. Go back to the list of sites.",
+    "invalid_site_url": "The site address did not work. It must start with https://, for example https://example.com.",
+    "target_forbidden": "This address is not reachable from the internet. Add the public address of your site.",
+    "site_exists": "This site is already added. Find it in the list of sites.",
+    "verification_failed": "We could not confirm that the site is yours. Check the DNS record and press “Check” again.",
     "verification": {
-      "token_not_found": "The token was not found. Check the record or file and try again (DNS changes can take a while).",
-      "target_forbidden": "The site resolves to a forbidden address.",
-      "error": "The check failed because of a network or server error. Try again later."
+      "token_not_found": "The record is not visible from the internet yet. It usually appears within a few minutes, sometimes up to a couple of hours. You can leave this page open: we will check again by ourselves.",
+      "target_forbidden": "The domain points to a closed address, so it cannot be confirmed. Add the public address of your site.",
+      "error": "Could not ask DNS. We will try again."
     },
-    "scenario_exists": "A scenario with this name already exists for the site.",
-    "site_not_verified": "Confirm site ownership before running tests.",
-    "target_unresolvable": "The site address cannot be resolved.",
-    "secrets_unavailable": "Secrets are temporarily unavailable on the server.",
-    "invalid_schedule": "Invalid cron expression or time zone.",
-    "run_in_progress": "A run for this site is already queued or running.",
-    "cooldown_active": "Runs for this site are on cooldown.",
-    "missing_secrets": "The scenario uses secrets that are not set.",
-    "run_not_cancellable": "The run has already finished.",
-    "invalid_period": "Invalid time range.",
-    "invalid_channel": "Invalid channel settings.",
-    "invalid_trigger_token": "Invalid trigger token.",
-    "scenario_required": "Choose a scenario.",
-    "run_has_no_metrics": "The run has no metrics yet.",
-    "validation_error": "Some fields are filled incorrectly.",
-    "method_not_allowed": "This action is not supported.",
-    "internal_error": "Internal server error.",
-    "forbidden": "Access denied.",
-    "payload_too_large": "The request is too large.",
-    "stale_heartbeat": "The runner stopped responding during the run."
+    "scenario_exists": "A scenario with this name already exists. Choose another name.",
+    "site_not_verified": "Confirm the site first: a test will not start without it.",
+    "target_unresolvable": "We cannot find the site at this address. Check that the address is spelled correctly and the site opens in a browser.",
+    "secrets_unavailable": "Passwords and keys are temporarily unavailable on the server. Try again a little later.",
+    "invalid_schedule": "The schedule did not fit. Pick another option or check the time zone.",
+    "run_in_progress": "A test for this site is already running or waiting in the queue. Wait for it to finish.",
+    "cooldown_active": "Tests of one site need a pause between them. Wait a little and run again.",
+    "missing_secrets": "The scenario uses passwords or keys that are not set. Add them in the “Secrets” section of the scenario.",
+    "run_not_cancellable": "The test has already ended, so there is nothing to cancel.",
+    "invalid_period": "The period is not valid: the start must be earlier than the end.",
+    "invalid_channel": "The channel settings did not fit. Check the fields and try again.",
+    "invalid_trigger_token": "The token did not work. Create a new one on the site page.",
+    "scenario_required": "Choose a scenario and try again.",
+    "run_has_no_metrics": "This run has no results yet. Open it later.",
+    "validation_error": "Some fields are filled in incorrectly. Fix the marked fields and save again.",
+    "method_not_allowed": "This action is not available here. Reload the page.",
+    "internal_error": "Something broke on the server. Try again in a minute.",
+    "forbidden": "You have no rights for this action. Sign in to the right account.",
+    "payload_too_large": "There is too much data. Shorten the text and try again.",
+    "stale_heartbeat": "The test was interrupted: the runner stopped responding. Run the test again.",
+    "rate_limited_wait": "Too often. The next attempt is in {time}.",
+    "cooldown_wait": "Tests of one site need a pause between them. You can run the next one in {minutes} min.",
+    "fix_site_not_verified": "Confirm the site",
+    "telegram_not_configured": "Telegram is not connected on this server yet. The server owner turns it on.",
+    "telegram_unavailable": "Telegram is not responding right now. Try again in a minute."
   },
   "validation": {
-    "invalid": "Invalid value",
-    "missing": "Required field",
-    "string_too_short": "Too short",
-    "string_too_long": "Too long",
-    "string_pattern_mismatch": "Invalid format",
-    "greater_than": "Value is too small",
-    "greater_than_equal": "Value is too small",
-    "less_than": "Value is too large",
-    "less_than_equal": "Value is too large",
-    "too_long": "Too many items",
-    "too_short": "Too few items",
+    "invalid": "Not a valid value: check it",
+    "missing": "Fill in this field",
+    "string_too_short": "Too short: add more characters",
+    "string_too_long": "Too long: shorten it",
+    "string_pattern_mismatch": "Wrong format: check the value",
+    "greater_than": "The number is too small: increase it",
+    "greater_than_equal": "The number is too small: increase it",
+    "less_than": "The number is too large: decrease it",
+    "less_than_equal": "The number is too large: decrease it",
+    "too_long": "Too many items: remove the extra ones",
+    "too_short": "Add at least one item",
     "number": "Enter a number",
-    "value_error": "Invalid value",
-    "literal_error": "Unsupported value",
-    "json_invalid": "Invalid JSON"
+    "value_error": "Not a valid value: correct it",
+    "literal_error": "Choose a value from the list",
+    "json_invalid": "The JSON is malformed: check brackets and quotes"
   },
   "requestErrors": {
-    "connect_timeout": "Connection timeout",
-    "read_timeout": "Response timeout",
-    "write_timeout": "Send timeout",
-    "pool_timeout": "Connection pool timeout",
-    "request_deadline": "Request deadline exceeded",
-    "tls_error": "TLS error",
-    "connect_error": "Connection error",
-    "protocol_error": "HTTP protocol error",
-    "read_error": "Read error",
-    "client_error": "Client error",
-    "body_too_large": "Request body is too large",
-    "missing_secret": "Secret is not set",
-    "missing_variable": "Variable is not defined",
+    "connect_timeout": "The site did not accept the connection in time",
+    "read_timeout": "The site did not answer in time",
+    "write_timeout": "The request could not be sent in time",
+    "pool_timeout": "The generator could not get a free connection in time",
+    "request_deadline": "The request did not fit in the allowed time",
+    "tls_error": "Secure connection error (TLS)",
+    "connect_error": "Could not connect to the site",
+    "protocol_error": "The site answered incorrectly (HTTP error)",
+    "read_error": "The site response was cut off",
+    "client_error": "Error while sending the request",
+    "body_too_large": "The request body is too large",
+    "missing_secret": "A secret is not set",
+    "missing_variable": "A variable is not defined",
     "invalid_header": "Invalid header",
-    "assert_failed": "Expected text not found",
-    "extract_failed": "Extraction failed",
-    "target_forbidden": "Forbidden address",
+    "assert_failed": "The expected text is not in the response",
+    "extract_failed": "Could not extract the value from the response",
+    "target_forbidden": "The address is not reachable from the internet",
     "dry_run_timeout": "Dry run timed out",
     "http_status": "Unexpected status {status}"
   },
@@ -183,17 +188,17 @@
     "url": "Address",
     "urlPlaceholder": "https://example.com",
     "name": "Name",
-    "namePlaceholder": "Defaults to the host name",
+    "namePlaceholder": "Optional",
     "add": "Add site",
-    "added": "Site added. Confirm ownership to start testing.",
-    "addHint": "Only sites you own can be tested. After adding, confirm ownership with a DNS TXT record.",
+    "added": "Site added. Next, confirm that it is yours.",
+    "addHint": "You can test only your own sites. Later we will ask you to confirm that the site is yours.",
     "listTitle": "Sites",
     "columns": {
       "site": "Site",
-      "status": "Ownership",
-      "p95": "p95",
+      "status": "Confirmation",
+      "p95": "Response time (p95)",
       "errorRate": "Errors",
-      "slo": "In SLO",
+      "slo": "Within goal",
       "lastRun": "Last run"
     },
     "status": {
@@ -201,76 +206,151 @@
       "verified": "Verified",
       "unverified": "Not verified"
     },
-    "regression": "Regression",
+    "regression": "Got worse",
     "noRuns": "No runs",
-    "emptyTitle": "No sites yet",
-    "emptyText": "Add your first site, then confirm ownership and create a scenario.",
-    "howItWorks": "How it works"
+    "howItWorks": "How it works",
+    "welcomeTitle": "Let us start with your site",
+    "welcomeText": "LoadWatch visits your site on a schedule the way many visitors would at once, and measures how fast and how reliably it answers. If it gets worse than usual, we tell you.",
+    "errors": {
+      "urlEmpty": "Enter the site address, for example https://example.com.",
+      "urlScheme": "The address must start with https:// (or http://), for example https://example.com.",
+      "urlHost": "The address has no site name. Example: https://example.com."
+    }
   },
   "site": {
     "scenariosTitle": "Scenarios",
     "newScenario": "New scenario",
-    "noScenariosTitle": "No scenarios",
-    "noScenariosText": "A scenario says what to request and how often. The easiest start is a ready-made one: pick it, change what you need and save.",
+    "noScenariosTitle": "No scenarios yet",
+    "noScenariosText": "A scenario says which pages to open and how hard to load the site. Pick a ready-made one: it appears in the list at once.",
     "scenarioName": "Name",
-    "scenarioProfile": "Load profile",
+    "scenarioProfile": "Load shape",
     "scenarioSteps": "Steps",
-    "scenarioSlo": "SLO",
+    "scenarioSlo": "Goal",
     "scenarioUpdated": "Updated",
-    "sloP95": "p95 ≤ {value}",
+    "sloP95": "response time ≤ {value}",
     "sloErrors": "errors ≤ {value}",
     "noSlo": "Not set",
     "missingSecrets": "{n} secret missing | {n} secrets missing",
     "dangerTitle": "Delete site",
     "deleteText": "The site, its scenarios, schedule and run history will be deleted permanently.",
     "delete": "Delete site",
-    "deleteConfirm": "Delete site “{name}” with all its data?",
+    "deleteConfirm": "Delete the site {name} with all its scenarios and history? This cannot be undone.",
     "deleted": "Site deleted",
-    "createFromTemplate": "Create from a ready-made scenario"
+    "addTemplate": "Add a ready-made scenario",
+    "createFromScratch": "Create a scenario from scratch",
+    "addTemplateTitle": "Add a ready-made scenario",
+    "addTemplateText": "Pick a template: it appears in the scenario list at once. You can change it afterwards.",
+    "added": "Scenario “{name}” added",
+    "runAdded": "Run it",
+    "addedNeedsVerification": "To run it, confirm the site first.",
+    "devTitle": "For developers",
+    "devText": "Run a test from CI after a deploy.",
+    "afterVerify": "Available after the site is confirmed"
   },
   "verification": {
-    "title": "Ownership verification",
-    "intro": "Add a TXT record to the DNS zone of the site's domain. Load tests are allowed only for verified sites.",
+    "title": "Confirm that the site is yours",
+    "intro": "We run load only on sites that belong to you. To check that, add one record to your domain settings. You need to do it once.",
     "verifiedVia": "Verified via {method}, last check: {date}.",
     "verifiedLocally": "Confirmed by the local command (development only), last check: {date}.",
     "reverify": "Ownership is re-checked every {n} day. | Ownership is re-checked every {n} days.",
     "dns": "DNS",
-    "dnsTitle": "DNS TXT record",
-    "dnsText": "Add a TXT record to the domain DNS zone.",
-    "propagationHint": "A new DNS record may take several minutes to become visible. You can repeat the check.",
-    "recordName": "Name",
-    "recordType": "Type",
-    "recordValue": "Value",
-    "verifyDns": "Check DNS record",
     "checking": "Checking…",
-    "success": "Ownership confirmed"
+    "success": "Done, the site is confirmed",
+    "titleDone": "Site confirmation",
+    "step1": "Open the DNS settings of your domain: where you bought it or where it is hosted. The section is called “DNS”, “DNS records” or “Zone management”.",
+    "step2": "Add a new record with these fields:",
+    "step3": "Come back here and press “Check”. The record usually appears within a few minutes, sometimes up to a couple of hours.",
+    "fieldType": "Type",
+    "fieldName": "Name",
+    "fieldValue": "Value",
+    "nameRoot": "(or leave it empty)",
+    "fullName": "If the panel asks for the full name:",
+    "fullNameOnly": "Full name:",
+    "copyName": "Copy record name",
+    "copyFullName": "Copy full record name",
+    "copyValue": "Copy record value",
+    "txtTerm": "What is a TXT record",
+    "txtHelp": "A TXT record is a text note attached to a domain. Visitors of the site never see it. Only the person who manages the domain can add it, so it is how we know the site is yours.",
+    "check": "Check",
+    "retryIn": "We will check again in {time}",
+    "stopped": "We stopped checking automatically. Press “Check” once the record appears in the DNS panel.",
+    "verifiedLine": "The site is confirmed and is re-checked automatically",
+    "showRecord": "Show the record",
+    "tooOften": "Too often. Wait a little: we will check again by ourselves.",
+    "shortNameNote": "If the panel adds the domain by itself, enter only this part."
   },
   "runNow": {
     "title": "Run now",
     "scenario": "Scenario",
-    "label": "Label",
-    "labelPlaceholder": "For example, release 1.4",
+    "label": "Note for this run (optional)",
+    "labelPlaceholder": "For example, after release 1.4",
     "start": "Run now",
     "starting": "Queuing…",
-    "needsVerification": "Confirm site ownership to run tests.",
-    "noScenarios": "Create a scenario first."
+    "noScenarios": "You need a scenario first: it says what exactly to run."
   },
   "schedule": {
     "title": "Schedule",
     "cron": "Cron expression",
-    "cronHint": "minute hour day month weekday, in the selected time zone",
+    "cronHint": "minute hour day month weekday, in the chosen time zone",
     "timezone": "Time zone",
-    "scenario": "Scenario",
-    "presets": "Presets:",
-    "enabled": "Schedule enabled",
     "saved": "Schedule saved",
     "upcoming": "Next runs",
-    "disabled": "The schedule is disabled.",
     "lastRun": "Last scheduled run: {date}",
-    "noScenarios": "Create a scenario to set up a schedule."
+    "noScenarios": "You need a scenario first: it says what exactly to run.",
+    "on": "Schedule is on",
+    "off": "Schedule is off — tests run only when you start them",
+    "unsaved": "There are unsaved changes",
+    "what": "What to run",
+    "how": "How often",
+    "dayLabel": "On which day",
+    "timeLabel": "At what time",
+    "kinds": {
+      "hourly": "Every hour",
+      "every30": "Every 30 minutes",
+      "daily": "Every day",
+      "weekdays": "On weekdays",
+      "weekly": "Once a week",
+      "custom": "Custom schedule (cron)"
+    },
+    "every": {
+      "0": "every Sunday",
+      "1": "every Monday",
+      "2": "every Tuesday",
+      "3": "every Wednesday",
+      "4": "every Thursday",
+      "5": "every Friday",
+      "6": "every Saturday"
+    },
+    "when": {
+      "hourly": "every hour",
+      "every30": "every 30 minutes",
+      "daily": "every day at {time} {zone} time",
+      "weekdays": "on weekdays at {time} {zone} time",
+      "weekly": "{day} at {time} {zone} time",
+      "custom": "on your own schedule ({cron})"
+    },
+    "preview": "The test “{name}” will run {when}.",
+    "previewOff": "While the schedule is off, tests do not start by themselves. Turn it on with the switch above and save.",
+    "customLater": "We will show the next runs after you save.",
+    "day": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "dayAfter": "the day after tomorrow"
+    },
+    "line": "{day}, {date}, at {time}",
+    "lineShort": "{day} at {time}",
+    "zoneLine": "Times are in the {zone} time zone.",
+    "zoneChange": "Change",
+    "tip": "Heavy tests are best set for quiet hours, for example at night.",
+    "save": "Save schedule",
+    "savedNext": "Saved. The next run is {when}.",
+    "savedOff": "Saved. The schedule is off, tests run only when you start them.",
+    "hours": "hours",
+    "minutes": "minutes",
+    "saveEnable": "Turn on and save the schedule"
   },
   "trigger": {
-    "title": "CI trigger",
+    "title": "Run a test from CI after a deploy",
     "intro": "Start a run from a CI/CD pipeline after a deploy. The run is marked on the charts as a deploy.",
     "generate": "Generate new token",
     "confirm": "A new token replaces the previous one: existing pipelines will stop working. Continue?",
@@ -294,14 +374,14 @@
     "noRuns": "No tests in this period.",
     "notVerified": "The site is not verified — tests do not run.",
     "verify": "Confirm ownership",
-    "regression": "Worse than usual: p95 is {now} against {baseline}.",
+    "regression": "Worse than usual: response time (p95) is {now} against {baseline}.",
     "regressionGeneric": "Worse than usual: results have drifted from the baseline.",
     "failed": "The last test failed: {reason}.",
-    "sloMissed": "The last test missed the SLO: p95 {p95}, errors {rate}.",
+    "sloMissed": "The last test did not meet the goal: response time (p95) {p95}, errors {rate}.",
     "holds": "Holds about {rps}.",
     "holdsAtLeast": "Holds at least {rps}.",
     "rps": "{n} request per second | {n} requests per second",
-    "numbers": "p95 is {p95}, errors {rate}.",
+    "numbers": "Response time (p95) is {p95}, errors {rate}.",
     "lastTest": "The last test ran {when}.",
     "running": "A test is running; results will appear when it finishes.",
     "cancelled": "The last test was cancelled, so there are no results.",
@@ -309,8 +389,8 @@
     "holdsStep": "Holds about {rps}. Above that, errors or slowdowns begin.",
     "holdsAtLeastStep": "Holds at least {rps}: the limit was not found in this test.",
     "stepNoCeiling": "The last test was a step-load test and found no limit.",
-    "ordinary": "In an ordinary test p95 was {p95}, errors {rate}.",
-    "sloMissedStep": "The last test missed the SLO."
+    "ordinary": "In an ordinary test the response time (p95) is {p95}, errors {rate}.",
+    "sloMissedStep": "The last test did not meet the goal."
   },
   "timeRange": {
     "title": "Time range",
@@ -334,19 +414,19 @@
     "5m": "Every 5 min"
   },
   "stat": {
-    "p50": "p50",
-    "p95": "p95 latency",
-    "p99": "p99",
+    "p50": "Typical request (p50)",
+    "p95": "Response time (p95)",
+    "p99": "Slowest (p99)",
     "errorRate": "Error rate",
-    "rps": "Throughput",
-    "apdex": "Apdex",
-    "sloPct": "Runs in SLO",
+    "rps": "Requests per second",
+    "apdex": "Speed score (Apdex)",
+    "sloPct": "Runs within the goal",
     "ceiling": "Capacity ceiling",
     "requests": "Requests",
     "requestsCount": "{n} requests in the last run",
     "duration": "Duration",
-    "sloTarget": "SLO: {value}",
-    "noSlo": "SLO not set",
+    "sloTarget": "Goal: {value}",
+    "noSlo": "No goal set",
     "apdexT": "T = {value}",
     "runsInDays": "{n} run in {days} d | {n} runs in {days} d",
     "atLeast": "≥ {value}",
@@ -363,62 +443,62 @@
     "noSloGuide": "no target set; as a guide, up to {value}"
   },
   "charts": {
-    "latencyTitle": "Latency p50 / p95 / p99",
-    "rpsTitle": "Throughput and errors",
+    "latencyTitle": "Response time",
+    "rpsTitle": "Requests per second and errors",
     "codesTitle": "Response codes",
-    "timingsTitle": "Timing breakdown",
+    "timingsTitle": "What the response time is made of",
     "timingsHint": "Average per request",
-    "stepsTitle": "Latency by step",
-    "stepLoadTitle": "Step load: RPS per step vs errors",
+    "stepsTitle": "Response time by step",
+    "stepLoadTitle": "Step load: requests per second and errors by step",
     "fromLastRun": "From the last run",
     "noStepLoad": "No step-load tests",
     "noStepLoadText": "Run a scenario with the step profile to find the capacity ceiling.",
-    "p50": "p50",
-    "p95": "p95",
-    "p99": "p99",
-    "rps": "RPS",
+    "p50": "Typical request (p50)",
+    "p95": "Response time (p95)",
+    "p99": "Slowest (p99)",
+    "rps": "Requests per second",
     "errorRate": "Error rate",
     "errorsPerSec": "Errors per second",
-    "sloLine": "SLO {value}",
+    "sloLine": "Goal {value}",
     "ceilingLine": "Ceiling {value}",
     "codeClass": "{cls}xx",
-    "achievedRps": "Achieved RPS",
-    "targetRps": "Target RPS",
+    "achievedRps": "Reached, requests per second",
+    "targetRps": "Planned, requests per second",
     "stepN": "Step {n}",
-    "p95OverTime": "p95 during the run",
-    "rpsErrorsOverTime": "RPS and errors during the run",
+    "p95OverTime": "Response time (p95) during the test",
+    "rpsErrorsOverTime": "Requests per second and errors during the test",
     "marksLegend": "Chart marks",
     "markDeploy": "Deploy",
     "markComment": "Comment",
-    "markRegression": "Regression",
+    "markRegression": "Got worse",
     "markSaturated": "Generator saturated",
     "timing": {
       "dns": "DNS",
       "connect": "Connect",
       "tls": "TLS",
-      "ttfb": "TTFB",
+      "ttfb": "Time to first byte (TTFB)",
       "transfer": "Transfer",
-      "ttfbP95": "TTFB p95"
+      "ttfbP95": "Time to first byte, p95"
     }
   },
   "alerts": {
     "types": {
-      "regression": "Performance regression",
-      "slo_breach": "SLO breach",
+      "regression": "Got worse than usual",
+      "slo_breach": "Goal not met",
       "run_failed": "Runs are failing",
-      "site_unverified": "Site ownership lost"
+      "site_unverified": "Site is no longer confirmed"
     },
     "openedAt": "Since {date}",
     "openRun": "Open run"
   },
   "regression": {
-    "title": "Regression",
-    "p95_ms": "p95 latency grew by {pct}%: {baseline} → {current} (median of the previous {n} run) | p95 latency grew by {pct}%: {baseline} → {current} (median of the previous {n} runs)",
+    "title": "Comparison with past runs",
+    "p95_ms": "Response time (p95) grew by {pct}%: {baseline} → {current} (median of {n} previous run) | Response time (p95) grew by {pct}%: {baseline} → {current} (median of {n} previous runs)",
     "error_rate": "Error rate grew: {baseline} → {current} (median of the previous {n} run) | Error rate grew: {baseline} → {current} (median of the previous {n} runs)",
-    "apdex": "Apdex dropped: {baseline} → {current} (median of the previous {n} run) | Apdex dropped: {baseline} → {current} (median of the previous {n} runs)",
+    "apdex": "Speed score (Apdex) dropped: {baseline} → {current} (median of {n} previous run) | Speed score (Apdex) dropped: {baseline} → {current} (median of {n} previous runs)",
     "ceiling_rps": "Capacity ceiling dropped by {pct}%: {baseline} → {current} (median of the previous {n} run) | Capacity ceiling dropped by {pct}%: {baseline} → {current} (median of the previous {n} runs)",
-    "none": "No regression compared to the previous {n} run. | No regression compared to the previous {n} runs.",
-    "notCompared": "Not compared: not enough comparable runs, or the run is not reliable."
+    "none": "Nothing got worse: compared with {n} previous run. | Nothing got worse: compared with {n} previous runs.",
+    "notCompared": "Nothing to compare with yet: there are too few similar runs, or the result of this run is not reliable."
   },
   "runs": {
     "title": "Run history",
@@ -430,8 +510,8 @@
       "scenario": "Scenario",
       "source": "Source",
       "duration": "Duration",
-      "p95": "p95",
-      "rps": "RPS",
+      "p95": "Response time (p95)",
+      "rps": "Requests per second",
       "errorRate": "Errors",
       "flags": "Notes"
     },
@@ -452,38 +532,34 @@
       "hook": "CI trigger"
     },
     "stopReason": {
-      "completed": "Completed",
-      "cancelled": "Cancelled",
-      "bandwidth_limit": "Stopped by the bandwidth limit",
-      "threshold_exceeded": "Step thresholds exceeded",
-      "generator_saturated": "Load generator saturated",
-      "max_steps_reached": "All steps passed",
-      "incomplete": "Not finished"
+      "completed": "The test ran to the end",
+      "cancelled": "You cancelled the test",
+      "bandwidth_limit": "The test stopped: the traffic limit was reached",
+      "threshold_exceeded": "The test stopped when errors or slowdown began on a step",
+      "generator_saturated": "The test stopped: the load generator could not keep up",
+      "max_steps_reached": "All steps were passed",
+      "incomplete": "The test did not finish"
     },
-    "stopReasonLabel": "Stop reason",
+    "stopReasonLabel": "How the test ended",
     "scenario": "Scenario",
     "queuedAt": "Queued",
     "startedAt": "Started",
     "finishedAt": "Finished",
     "cancel": "Cancel run",
-    "cancelConfirm": "Cancel this run?",
+    "cancelConfirm": "Cancel the running test? The numbers already collected will be kept but will be incomplete.",
     "cancelRequested": "Cancellation requested",
     "exportCsv": "Export CSV",
     "exportPdf": "PDF report",
-    "queuedHint": "The run is waiting in the queue. The page updates automatically.",
-    "runningHint": "The test is running. The page updates automatically.",
-    "failed": "The run failed: {reason}",
     "saturated": "Saturated",
-    "saturatedWarning": "The load generator was saturated during this run: the results understate the site capacity and are not used for comparison.",
-    "sloTitle": "SLO verdict",
-    "sloVerdictMet": "The run met the SLO.",
-    "sloVerdictMissed": "The run violated the SLO.",
-    "sloVerdictNone": "The scenario has no SLO.",
-    "sloMet": "SLO met",
-    "sloMissed": "SLO missed",
+    "sloTitle": "Was the goal met",
+    "sloVerdictMet": "The test met your goal.",
+    "sloVerdictMissed": "The test did not meet your goal.",
+    "sloVerdictNone": "No goal is set, so there is nothing to judge the test by. Set one in the scenario.",
+    "sloMet": "Goal met",
+    "sloMissed": "Goal not met",
     "stepsTitle": "Per-step statistics",
     "step": "Step",
-    "errorsTitle": "Top errors",
+    "errorsTitle": "Common errors",
     "noErrors": "No errors",
     "errorType": "Error",
     "count": "Count",
@@ -494,27 +570,29 @@
     "stepResult": "Result",
     "stepPassed": "Passed",
     "stepFailed": "Failed",
-    "noSummary": "The run has no results."
+    "noSummary": "The run has no results.",
+    "goalP95": "Response time (p95) goal",
+    "goalErrors": "Allowed error rate",
+    "saturatedWarning": "The load generator could not keep up, so do not trust these numbers: the result is worse than the site could show. Such a run is left out of comparisons."
   },
   "editor": {
     "name": "Scenario name",
     "namePlaceholder": "For example, Checkout flow",
     "unsaved": "Unsaved changes",
     "saved": "Scenario saved",
-    "leaveConfirm": "You have unsaved changes. Leave the page?",
+    "leaveConfirm": "You have unsaved changes. If you leave now they will be lost. Leave the page?",
     "optional": "Optional",
     "delete": "Delete scenario",
     "deleteText": "The schedule using this scenario will stop; run history is kept.",
-    "deleteConfirm": "Delete scenario “{name}”?",
+    "deleteConfirm": "Delete the scenario “{name}”? Its schedule will stop, and the run history is kept.",
     "deleted": "Scenario deleted",
     "errors": {
-      "nameRequired": "Enter the scenario name.",
-      "stepJson": "Step {n}: the request body is not valid JSON.",
-      "stepPath": "Step {n}: the path must be relative and start with /.",
-      "duplicateStepNames": "Step names must be unique."
+      "nameRequired": "Enter a scenario name: you will find it in the list by that name.",
+      "stepJson": "Step {n}: the request body is not valid JSON. Check brackets and quotes.",
+      "duplicateStepNames": "Two steps have the same name. Give each one its own."
     },
     "profile": {
-      "title": "Load profile",
+      "title": "Load shape",
       "types": {
         "constant": "Constant",
         "ramp_up": "Ramp-up",
@@ -526,7 +604,7 @@
         "step": "The rate increases step by step until errors or p95 exceed the thresholds: this finds the capacity ceiling."
       },
       "fields": {
-        "type": "Profile type",
+        "type": "Choose a shape",
         "rate": "Iterations per second",
         "duration_sec": "Duration, s",
         "start_rate": "Start rate, it/s",
@@ -557,7 +635,7 @@
       "method": "Method",
       "path": "Path",
       "pathPlaceholder": "/api/items?page=1",
-      "pathRelative": "Only relative paths starting with / are allowed.",
+      "pathRelative": "The path must start with “/”, for example /about. Do not enter the site address.",
       "headers": "Headers",
       "headerName": "Header",
       "headerValue": "Value",
@@ -569,7 +647,10 @@
       "thinkMs": "Pause after step, ms",
       "moveUp": "Move step {n} up",
       "moveDown": "Move step {n} down",
-      "remove": "Delete step {n}"
+      "remove": "Delete step {n}",
+      "advanced": "More options",
+      "advancedHint": "headers, request body, response checks, pause",
+      "pathRequired": "Enter a path, for example /about. Do not enter the site address."
     },
     "body": {
       "title": "Request body",
@@ -612,12 +693,12 @@
       }
     },
     "slo": {
-      "title": "SLO and Apdex",
-      "p95": "p95 target, ms",
-      "errorRate": "Max error rate",
-      "errorRatePct": "Max error rate, %",
-      "apdexT": "Apdex T, ms",
-      "apdexHint": "Requests faster than T are satisfied, up to 4T are tolerated."
+      "title": "Goal and speed score",
+      "p95": "Response time (p95), ms",
+      "errorRatePct": "Allowed error rate, %",
+      "apdexT": "“Fast” threshold for the speed score (Apdex), ms",
+      "apdexHint": "Requests faster than T are satisfied, up to 4T are tolerated.",
+      "explain": "The goal is the response time and error rate you consider normal. We use it to tell you whether a test passed."
     },
     "secrets": {
       "title": "Secrets",
@@ -628,7 +709,7 @@
       "add": "Add secret",
       "undo": "Undo",
       "willRemove": "Will be deleted on save",
-      "invalidName": "Secret names: Latin letters, digits and _, not starting with a digit.",
+      "invalidName": "Secret name: Latin letters, digits and “_”, not starting with a digit. For example, API_KEY.",
       "missing": "The flow uses {n} secret that is not set: | The flow uses {n} secrets that are not set:"
     },
     "summary": {
@@ -641,7 +722,20 @@
       "perPass": "One pass of the flow sends {requests}. The numbers above already count them.",
       "heavy": "This is a noticeable load. Run it at quiet hours."
     },
-    "replaceConfirm": "Replace what you entered with the ready-made scenario?"
+    "replaceConfirm": "Replace what you entered with the ready-made scenario?",
+    "createdNext": "Scenario added. Now you can run the first test.",
+    "fieldErrors": {
+      "name": "Step {n}: the name is empty or longer than 100 characters.",
+      "method": "Step {n}: choose a method from the list.",
+      "path": "Step {n}: the path must start with “/”, for example /about. Do not enter the site address.",
+      "headers": "Step {n}: check the headers. Names use Latin letters, values contain no line breaks or non-ASCII characters.",
+      "body": "Step {n}: check the request body. GET and HEAD requests cannot have one.",
+      "expected_status": "Step {n}: expected statuses are numbers separated by commas, for example 200, 201 or 2xx. You can leave the field empty.",
+      "assert_contains": "Step {n}: the text to look for must not be longer than 1000 characters.",
+      "extract": "Step {n}: check the extraction rules: a variable name and an expression are needed.",
+      "think_ms": "Step {n}: the pause is a number from 0 to 60,000 ms.",
+      "unknown": "Step {n}: check the field “{field}”."
+    }
   },
   "dryRun": {
     "title": "Dry run",
@@ -686,21 +780,15 @@
       "urlPlaceholder": "https://example.com/hooks/loadwatch"
     },
     "keepSecret": "Saved. Leave empty to keep",
-    "telegramHowTo": {
-      "title": "How to get the chat ID",
-      "step1": "Open our notification bot in Telegram and send it any message (the bot itself is configured on the server).",
-      "step2": "Get your chat ID: send a message to {'@'}userinfobot, or open the bot getUpdates page and copy chat.id.",
-      "step3": "Paste the number here. For a group, add the bot to the group; the group ID starts with a minus."
-    },
     "webhookHint": "After creation you will get a signing secret to verify the HMAC signature of requests. It is shown once.",
     "eventsLegend": "Events",
     "events": {
-      "regression": "Regression",
-      "slo_breach": "SLO breach",
-      "run_failed": "Run failed",
-      "site_unverified": "Ownership lost",
-      "recovery": "Recovery",
-      "digest": "Weekly digest"
+      "regression": "Got worse than usual",
+      "slo_breach": "Goal not met",
+      "run_failed": "A test did not start or failed",
+      "site_unverified": "Site lost its confirmation",
+      "recovery": "Everything is back to normal",
+      "digest": "Weekly summary"
     },
     "enabled": "Channel enabled",
     "on": "On",
@@ -708,33 +796,65 @@
     "enable": "Enable",
     "disable": "Disable",
     "noEvents": "No events selected",
-    "test": "Send test",
+    "test": "Send a test message",
     "testing": "Sending…",
-    "testOk": "Test message delivered",
-    "testFailed": "Delivery failed:",
+    "testOk": "The test message was delivered",
+    "testFailed": "The test message did not arrive. Check the channel settings and try again.",
     "saved": "Channel saved",
     "created": "Channel created",
     "deleted": "Channel deleted",
-    "deleteConfirm": "Delete channel “{name}”?",
+    "deleteConfirm": "Delete the channel “{name}”? Notifications will stop coming to it.",
     "editNamed": "Edit channel {name}",
     "deleteNamed": "Delete channel {name}",
-    "emptyTitle": "No channels",
-    "emptyText": "Add a channel to get notified about regressions, SLO breaches and failed runs.",
+    "emptyTitle": "Where should we tell you if your site gets worse?",
+    "emptyText": "Add Telegram, email or another channel.",
     "signingSecretTitle": "Webhook signing secret",
     "signingSecretText": "Save it now: it is shown only once and is needed to verify the X-LoadWatch-Signature header.",
-    "signingSecretDone": "I saved it"
+    "signingSecretDone": "I saved it",
+    "eventHints": {
+      "regression": "Response time or errors are clearly worse than in past runs.",
+      "slo_breach": "A test did not meet your goal for response time or errors.",
+      "run_failed": "A test could not be carried out because of an error.",
+      "site_unverified": "The re-check did not find the DNS record: tests of the site will stop.",
+      "recovery": "After a problem the numbers went back to usual.",
+      "digest": "A short summary of all your sites."
+    },
+    "telegram": {
+      "notConfigured": "Telegram is not connected on this server yet. The server owner turns it on: a bot and its token must be set in the settings.",
+      "intro": "Notifications are sent by the bot {bot}. Open it in Telegram and press “Start” — we will find out where to write by ourselves.",
+      "open": "Open the bot in Telegram",
+      "otherDevice": "On another device? Open the link there:",
+      "copyLink": "Copy the bot link",
+      "groupSummary": "I need notifications in a group",
+      "groupText": "Add the bot {bot} to the group and send this command in it:",
+      "copyCommand": "Copy the command",
+      "waiting": "Waiting for you to press “Start” in Telegram…",
+      "expired": "The link has expired. Press “Open the bot” again.",
+      "linked": "Chat “{title}” is connected.",
+      "linkedNoTitle": "The chat is connected.",
+      "another": "Connect another chat",
+      "or": "or paste the chat ID yourself",
+      "idHint": "Open the bot and press “Start”: it replies with the ID of this chat. Copy the number and paste it here. A group ID starts with a minus.",
+      "idInvalid": "A chat ID is a number, for example 123456789. For a group it starts with a minus.",
+      "idRequired": "Connect a chat with the button above or paste its ID.",
+      "defaultName": "Telegram: {title}",
+      "botLine": "Notification bot: {bot}",
+      "savedOk": "Channel saved. A test message was sent — check Telegram.",
+      "savedFail": "Channel saved, but the test message did not arrive: {reason}. Open the bot and press “Start”, then press “Send a test message”.",
+      "reason": "Telegram did not accept the message, maybe the bot has not got “Start” from you yet or the chat ID is wrong"
+    }
   },
   "settings": {
     "title": "Personal settings",
     "locale": "Notification language",
     "localeHint": "Also used as the interface language",
     "timezone": "Time zone",
-    "timezoneHint": "Used for the digest schedule. Charts use the browser time zone.",
-    "digest": "Weekly digest",
-    "digestEnabled": "Send the weekly digest",
+    "timezoneHint": "Used for the summary schedule. Charts use the browser time zone.",
+    "digest": "Weekly summary",
+    "digestEnabled": "Send a summary once a week",
     "digestWeekday": "Day",
     "digestHour": "Time",
-    "digestHint": "Delivered to channels subscribed to the digest event.",
+    "digestHint": "Delivered to channels where the “Weekly summary” event is on.",
     "saved": "Settings saved"
   },
   "notFound": {
@@ -778,7 +898,9 @@
       "name": "API check",
       "description": "Calls the health address of your API and expects a 200 answer.",
       "editNote": "What to change: the /api/health path to the health address of your API."
-    }
+    },
+    "add": "Add",
+    "configureAndAdd": "Set up and add"
   },
   "help": {
     "hint": {
@@ -800,19 +922,19 @@
         },
         "verify": {
           "title": "Confirm the site is yours",
-          "text": "Testing someone else's site looks like an attack, so LoadWatch first checks that the site is yours. To do that, add a TXT record to the DNS of your domain. Its name and value are shown on the site page. Add the record in the DNS panel of your domain registrar or hosting and press Check DNS record. The record usually shows up within a few minutes. If the check fails, wait and try again."
+          "text": "Testing someone else’s site looks like an attack, so LoadWatch first checks that the site is yours. To do that, add a TXT record to the DNS settings of your domain: it is a text note that visitors never see. The site page shows step by step what to enter. You add the record in the DNS panel of your domain registrar or hosting and then press “Check”. It usually appears within a few minutes, sometimes up to a couple of hours. You can leave the page open: we will check by ourselves."
         },
         "pick": {
           "title": "Pick a ready-made scenario",
-          "text": "A scenario describes what to request and how often. Start with Quick check: it is a light load. You can change the scenario later."
+          "text": "A scenario describes which pages to open and how often. On the site page press “Add a ready-made scenario” and start with “Quick check”: it is a light load. You can change the scenario later."
         },
         "run": {
           "title": "Run it once and look at the result",
-          "text": "Press Run now on the site page. In about a minute you see the numbers and a verdict on how the site holds up. If the scenario signs in, do a dry run first."
+          "text": "Press “Run now” on the site page. In a minute you will see the numbers and a summary in words of how the site coped. If the scenario includes signing in, do a trial run first."
         },
         "schedule": {
           "title": "Turn on a schedule and notifications",
-          "text": "Let the test run by itself, for example once an hour. Add a notification channel, such as Telegram or email, to get a message when things get worse."
+          "text": "Choose how often to run the test: for example every hour or every night. Add a notification channel, such as Telegram or email, to get a message when things get worse."
         }
       },
       "load": {
@@ -838,7 +960,7 @@
         "unverified": "LoadWatch does not run a test on a site whose ownership is not confirmed.",
         "internal": "It does not call internal addresses: localhost, local network addresses and service addresses. This keeps private systems from being reached through the service.",
         "limits": "The server owner sets the highest number of scenario passes per second and the longest test, and a three-step scenario sends three times as many requests per second as passes. If you ask for more, the load is cut to the limit. The editor shows what will really run.",
-        "cooldown": "There is a pause between tests of the same site, 5 minutes by default. A new test cannot start sooner."
+        "cooldown": "There is a pause between tests of the same site, 5 minutes by default. A new test cannot start sooner: the service tells you in how many minutes you can."
       },
       "next": {
         "text": "Ready to start?",
@@ -848,19 +970,19 @@
     },
     "glossary": {
       "rps": {
-        "name": "Requests per second (RPS)",
-        "text": "How many requests per second reach the site. For example, 10 requests per second for a minute is about 600 requests."
+        "name": "Requests per second",
+        "text": "How many requests per second arrive at the site (often abbreviated RPS). For example, 10 requests per second for a minute make about 600 requests."
       },
       "p50": {
-        "name": "p50 (median)",
+        "name": "Typical request (p50)",
         "text": "Half of the requests were faster than this time. If p50 is 120 ms, 50 requests out of 100 answered in less than 120 ms. This is a typical request."
       },
       "p95": {
-        "name": "p95",
+        "name": "Response time (p95)",
         "text": "95 requests out of 100 were faster than this time. If p95 is 800 ms, 5 requests out of 100 were slower. This is what the less lucky visitors see."
       },
       "p99": {
-        "name": "p99",
+        "name": "Slowest (p99)",
         "text": "99 requests out of 100 were faster than this time. It shows the slowest answers. If p99 is 3 s, one request out of 100 waited longer than three seconds."
       },
       "errorRate": {
@@ -868,11 +990,11 @@
         "text": "The share of requests that failed: the site answered with a 5xx error, did not answer in time, or the answer failed a check. 1% means 1 request out of 100 failed."
       },
       "apdex": {
-        "name": "Apdex",
+        "name": "Speed score (Apdex)",
         "text": "A score from 0 to 1, where 1 means all requests are fast. A request faster than the threshold T counts as good, up to 4T as tolerable, slower as bad. If T is 500 ms, an answer under 500 ms is good. From 0.85 up is good, below 0.7 is bad."
       },
       "slo": {
-        "name": "SLO (your own target)",
+        "name": "Your goal (SLO)",
         "text": "A target you set yourself. For example: p95 no more than 1000 ms and errors no more than 1%. If a test meets the target, it counts as successful."
       },
       "ceiling": {
@@ -880,12 +1002,20 @@
         "text": "The highest request rate the site took without extra errors or slowdown. A step test finds it. If the ceiling is 40 requests per second, the site began to fail at the next step of 50."
       },
       "regression": {
-        "name": "Regression",
-        "text": "A change for the worse compared with the usual results of this site. For example, p95 was 300 ms and is now 500 ms. LoadWatch compares a run with several earlier ones and tells you when it is clearly worse."
+        "name": "Comparison with past runs",
+        "text": "LoadWatch compares a run with several earlier ones and tells you if things got noticeably worse. For example, the response time (p95) was 300 ms and is now 500 ms."
       },
       "saturated": {
         "name": "Generator saturated",
         "text": "The result is not reliable: the bottleneck was the server that creates the load, not your site. Such runs are left out of comparisons. Lower the load and run the test again."
+      },
+      "ttfb": {
+        "name": "Time to first byte (TTFB)",
+        "text": "How long it takes from sending a request to receiving the first byte of the answer. This is the time the site spends thinking: building the page, asking the database."
+      },
+      "timings": {
+        "name": "What the response time is made of",
+        "text": "A request is split into stages: finding the site address (DNS), connecting, agreeing on a secure connection (TLS), waiting for the first byte and receiving the rest. It shows which stage takes the time."
       }
     },
     "shapes": {
@@ -922,7 +1052,93 @@
       "extract": "Takes a value from the response, for example a token after sign-in, and lets later steps use it by variable name. Only needed for scenarios that sign in. For JSON give the path to the field, for example token.",
       "secrets": "Passwords and keys are stored apart from the steps, encrypted. In the steps refer to a secret by name: secret.PASSWORD in double curly braces. After saving, the value is not shown.",
       "dryRun": "One pass through the steps with no load. It checks that the addresses, request body and sign-in work before a real test. Run it after every change to the steps.",
-      "schedule": "A beginner needs a rare schedule. Quick check once an hour: 0 * * * *. The heavy Find the ceiling test once a day at night: 0 3 * * *. Time uses the selected time zone. The buttons below fill in ready expressions."
+      "schedule": "Here you can write your own schedule in cron format: five fields separated by spaces — minute, hour, day of month, month, day of week. For example, “0 3 * * *” is every day at 03:00 and “0 9 * * 1” is every Monday at 09:00. If cron is unfamiliar, choose one of the options in words above."
     }
+  },
+  "runFailure": {
+    "dns_error": "The site could not be found at its address. Check that the address is right and the site opens.",
+    "invalid_flow": "There is a mistake in the scenario steps. Open the scenario and fix the steps.",
+    "invalid_load_profile": "The load in the scenario is set incorrectly. Open the scenario and check it.",
+    "missing_secret": "A password or key is not set in the scenario. Add it in the “Secrets” section.",
+    "scenario_not_found": "The scenario was deleted, so the test could not start."
+  },
+  "runSummary": {
+    "label": "Run summary",
+    "nextLabel": "What next",
+    "progress": "Test progress",
+    "codeLabel": "Reason code",
+    "top": " Most often: “{error}”.",
+    "queued": "The test is waiting its turn. This usually takes up to a minute. It will start by itself and the page will update.",
+    "running": "The test is running. About {time} left.",
+    "runningMax": "The test is running. No more than {time} left: it may end earlier.",
+    "runningNoTime": "The test is running. The page will update when it ends.",
+    "failed": "The test was stopped. {reason}",
+    "failedUnknown": "The test stopped because of an unexpected error.",
+    "cancelled": "The test was cancelled before it ended. Any numbers below are incomplete.",
+    "noData": "This run has no results.",
+    "saturated": "Do not trust these numbers: the load generator (our server that creates the requests) could not keep up. The result is worse than the site could show, and it is left out of comparisons with past runs.",
+    "holds": "The site holds about {rps}.",
+    "stepErrors": "When the load grew to {rps}, errors began ({pct}).",
+    "stepLowerBound": "The site passed every step, up to {rps}: the limit was not found in this test.",
+    "stepNone": "The site did not hold even the first step ({rps}): errors or slowdown started at once.",
+    "stepNoneShort": "The site did not hold even the first step: errors or slowdown started at once.",
+    "allFailed": "The site did not answer a single request: all {requests} ended with an error.",
+    "goalMissed": "The goal was not met: {details}.",
+    "goalMissedShort": "The goal was not met.",
+    "missP95": "response time (p95) was {value} against a goal of at most {target}, which is {pct}% more",
+    "missErrors": "errors were {value} against a goal of at most {target}",
+    "withErrors": "The site answered with errors: {errors} {ofRequests} ({rate}).",
+    "ok": "The site coped: {requests} in {duration}, almost all answered faster than {p95}, no errors.",
+    "okFewErrors": "The site coped: {requests} in {duration}, almost all answered faster than {p95}. There were a few errors: {errors} ({rate}).",
+    "goalMet": "The goal was met.",
+    "next": {
+      "ok": "Try “Gradual growth” or turn on the schedule.",
+      "withErrors": "Look at “Common errors” below and at your server log for this time.",
+      "goalMissed": "Look at the charts and “Common errors” below to see what slowed the site. If the goal is too strict, change it in the scenario.",
+      "stepCeiling": "Run this test in quiet hours and watch that the number does not drop. A schedule does that for you.",
+      "stepLowerBound": "Raise the top step in the scenario and run the test again.",
+      "stepNone": "Start with a lighter load, for example “Quick check”.",
+      "allFailed": "Check that the site opens in a browser and that the paths in the scenario steps are right. Do a trial run in the editor.",
+      "saturated": "Reduce the load in the scenario and run the test again.",
+      "failed": "Fix the cause and run the test again.",
+      "cancelled": "Run the test again when you are ready.",
+      "noRequests": "Do a trial run in the scenario editor: it shows which step stops everything."
+    },
+    "details": "Details",
+    "noRequests": "The test did not send a single request. Check the scenario and run it again.",
+    "stepMixed": "When the load grew to {rps}, errors or slowdown began.",
+    "tinyRate": "less than 0.01%",
+    "missP95Plain": "response time (p95) was {value} against a goal of at most {target}",
+    "stoppedBandwidth": "The test was stopped early: the traffic limit was reached, so the numbers are incomplete.",
+    "stoppedOther": "The test ended earlier than planned, so the numbers may be incomplete."
+  },
+  "path": {
+    "title": "First check of your site",
+    "progress": "{done} of {total} done",
+    "doneMark": "Done",
+    "verify": {
+      "title": "Confirm that the site is yours",
+      "why": "We run load only on sites that belong to their owners. It takes one record in your domain settings, and you do it once.",
+      "action": "Go to confirmation"
+    },
+    "pick": {
+      "title": "Choose a scenario",
+      "why": "A scenario says which pages to open and how hard to load the site. The easiest start is a ready-made one: “Quick check” makes a light load.",
+      "action": "Choose a ready-made scenario"
+    },
+    "run": {
+      "title": "Run your first test",
+      "why": "The test takes about a minute. After it you will see how the site coped. The scenario “{name}” will run.",
+      "action": "Run the first test",
+      "whySecrets": "The scenarios have passwords or keys that are not set, so a test cannot start. Fill them in the “Secrets” section of the scenario.",
+      "fillSecrets": "Fill in the scenario secrets"
+    },
+    "schedule": {
+      "title": "Turn on the schedule",
+      "why": "Let the test run by itself, for example every hour or at night. You will notice a slowdown before your visitors do. Notifications can be set up separately:",
+      "action": "Set up the schedule"
+    },
+    "channelsLink": "set up notifications",
+    "allDone": "Done. From here LoadWatch works by itself: results are in the “Overview”."
   }
 }

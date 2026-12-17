@@ -21,13 +21,13 @@
 #   5. роль и база PostgreSQL со сгенерированным паролем + настройки под 1 ГБ;
 #   6. /etc/loadwatch/env с секретами, сгенерированными здесь же (в репозитории их нет);
 #   7. unit-файлы systemd, расписание (cron или таймеры), logrotate, journald;
-#   8. Nginx + сертификаты Let's Encrypt (webroot) для домена и демо-поддомена;
+#   8. Nginx + сертификаты Let's Encrypt (webroot) для домена и демо-поддомена (если задан DEMO_DOMAIN);
 #   9. sudoers для deploy: только нужные деплою команды.
 # Первый выпуск кода — workflow deploy.yml (или rsync + deploy/deploy.sh руками).
 #
 # Параметры (переменные окружения):
 #   DOMAIN             домен (по умолчанию loadwatch.tarakan-tuc.ru)
-#   DEMO_DOMAIN        поддомен демо-сайта (по умолчанию demo.<DOMAIN>; пусто — без демо)
+#   DEMO_DOMAIN        поддомен демо-сайта (по умолчанию пусто — демо-сайт не ставится)
 #   LETSENCRYPT_EMAIL  почта для уведомлений Let's Encrypt (пусто — без почты)
 #   DEPLOY_PUBKEY      публичный SSH-ключ для пользователя deploy (GitHub Actions)
 #   SCHEDULER          cron (по умолчанию) или timers — чем запускать runner/digest/maintenance
@@ -36,7 +36,7 @@
 set -euo pipefail
 
 DOMAIN=${DOMAIN:-loadwatch.tarakan-tuc.ru}
-DEMO_DOMAIN=${DEMO_DOMAIN-demo.$DOMAIN}
+DEMO_DOMAIN=${DEMO_DOMAIN:-}
 LETSENCRYPT_EMAIL=${LETSENCRYPT_EMAIL:-}
 DEPLOY_PUBKEY=${DEPLOY_PUBKEY:-}
 SCHEDULER=${SCHEDULER:-cron}
@@ -339,7 +339,7 @@ chmod 755 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh
 
 install_site "$SRC/nginx.conf" loadwatch.tarakan-tuc.ru "$DOMAIN" "$SITE"
 if [[ -n $DEMO_DOMAIN ]]; then
-    install_site "$SRC/nginx-demo.conf" demo.loadwatch.tarakan-tuc.ru "$DEMO_DOMAIN" "$DEMO_SITE"
+    install_site "$SRC/nginx-demo.conf" demo.example.com "$DEMO_DOMAIN" "$DEMO_SITE"
     # Демо-цель доступна снаружи только через Nginx (HTTPS, публичный адрес), поэтому
     # LoadWatch тестирует её с ALLOW_PRIVATE_TARGETS=false и её можно держать включённой.
     systemctl enable --quiet demo-target.service

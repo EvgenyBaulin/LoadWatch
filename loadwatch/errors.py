@@ -207,6 +207,38 @@ class InvalidChannelError(AppError):
     message = "Invalid notification channel settings"
 
 
+class TelegramNotConfiguredError(AppError):
+    """На сервере нет бота Telegram (или его имя неизвестно): подключить чат по ссылке нельзя."""
+
+    code = "telegram_not_configured"
+    status_code = 409
+    message = "The Telegram bot is not configured on this server"
+
+
+class TelegramUnavailableError(AppError):
+    """Бот настроен, но Bot API Telegram сейчас не отвечает."""
+
+    code = "telegram_unavailable"
+    status_code = 503
+    message = "Telegram is temporarily unavailable, try again later"
+
+
+class InvalidWebhookSecretError(AppError):
+    """Вебхук Telegram вызван без верного секретного заголовка."""
+
+    code = "invalid_webhook_secret"
+    status_code = 403
+    message = "Invalid webhook secret"
+
+
+class PayloadTooLargeError(AppError):
+    """Тело запроса больше допустимого."""
+
+    code = "payload_too_large"
+    status_code = 413
+    message = "Request body is too large"
+
+
 class InvalidTriggerTokenError(AppError):
     """Токен триггера неверный или не выпущен."""
 

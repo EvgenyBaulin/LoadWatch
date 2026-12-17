@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Выбор готового сценария перед формой: шесть заготовок с сервера и пустой сценарий.
-// Выбор ничего не сохраняет: форма заполняется, сохраняет пользователь.
+// Готовые сценарии: шесть заготовок с сервера. Два режима:
+// «pick» (редактор) — выбор заполняет форму, ничего не сохраняется, есть пустой сценарий;
+// «add» (страница сайта) — у каждой карточки кнопка, которая сразу добавляет сценарий сайту.
 
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -14,8 +15,18 @@ import { useResource } from '@/composables/useResource'
 import { profileFromApi } from '@/utils/scenarioForm'
 import { summarizeLoad } from '@/utils/loadSummary'
 
-defineProps<{ selected: string | null }>()
-const emit = defineEmits<{ select: [template: ScenarioTemplate | null] }>()
+withDefaults(
+  defineProps<{
+    selected?: string | null
+    mode?: 'pick' | 'add'
+    /** Без рамки и заголовка: блок вставляется внутрь другой панели. */
+    bare?: boolean
+    /** Заготовка, которую сейчас добавляют (кнопка недоступна). */
+    busyId?: string | null
+  }>(),
+  { selected: null, mode: 'pick', bare: false, busyId: null },
+)
+const emit = defineEmits<{ select: [template: ScenarioTemplate | null]; add: [template: ScenarioTemplate] }>()
 
 const { t, te } = useI18n()
 const text = useLoadText()
@@ -43,25 +54,46 @@ function choose(template: ScenarioTemplate | null): void {
 </script>
 
 <template>
-  <Panel :title="t('templates.title')" :description="t('templates.intro')">
+  <component :is="bare ? 'div' : Panel" v-bind="bare ? {} : { title: t('templates.title'), description: t('templates.intro') }">
     <Skeleton v-if="templates.loading.value && !templates.data.value" :lines="3" />
     <ErrorMessage v-else-if="templates.error.value" :error="templates.error.value" retry @retry="templates.reload()" />
     <ul v-else class="choices">
       <li v-for="item in items" :key="item.template.id">
-        <button type="button" class="choice" :aria-pressed="selected === item.template.id" @click="choose(item.template)">
+        <button
+          v-if="mode === 'pick'"
+          type="button"
+          class="choice"
+          :aria-pressed="selected === item.template.id"
+          @click="choose(item.template)"
+        >
           <span class="choice-name">{{ item.name }}</span>
           <span v-if="item.description" class="choice-text">{{ item.description }}</span>
           <span v-if="item.load" class="choice-load">{{ item.load }}</span>
           <span v-if="item.template.needs_editing" class="badge badge-warning">{{ t('templates.needsEditing') }}</span>
         </button>
+        <div v-else class="choice card">
+          <span class="choice-name">{{ item.name }}</span>
+          <span v-if="item.description" class="choice-text">{{ item.description }}</span>
+          <span v-if="item.load" class="choice-load">{{ item.load }}</span>
+          <span v-if="item.template.needs_editing" class="badge badge-warning">{{ t('templates.needsEditing') }}</span>
+          <button
+            type="button"
+            class="btn btn-sm add"
+            :disabled="busyId !== null"
+            :aria-label="`${item.template.needs_editing ? t('templates.configureAndAdd') : t('templates.add')}: ${item.name}`"
+            @click="emit('add', item.template)"
+          >
+            {{ busyId === item.template.id ? t('common.saving') : item.template.needs_editing ? t('templates.configureAndAdd') : t('templates.add') }}
+          </button>
+        </div>
       </li>
     </ul>
-    <p class="blank-row">
+    <p v-if="mode === 'pick' && !templates.error.value" class="blank-row">
       <button type="button" class="btn" :aria-pressed="selected === 'blank'" @click="choose(null)">
         {{ t('templates.blank') }}
       </button>
     </p>
-  </Panel>
+  </component>
 </template>
 
 <style scoped>
@@ -116,7 +148,17 @@ function choose(template: ScenarioTemplate | null): void {
   cursor: pointer;
 }
 
-.choice:hover {
+.choice.card {
+  cursor: default;
+  height: 100%;
+}
+
+.choice.card .add {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+button.choice:hover {
   background: var(--surface-hover);
 }
 
