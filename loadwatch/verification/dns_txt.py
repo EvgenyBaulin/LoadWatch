@@ -27,9 +27,9 @@ class TxtLookupError(Exception):
 
 def dnspython_txt_lookup(host: str) -> list[str]:
     """Читает TXT-записи хоста через dnspython; отсутствие записей — пустой список."""
-    resolver = dns.resolver.Resolver()
-    resolver.lifetime = 5.0
     try:
+        resolver = dns.resolver.Resolver()
+        resolver.lifetime = 5.0
         answer = resolver.resolve(host, "TXT")
     except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
         return []

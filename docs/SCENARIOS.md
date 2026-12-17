@@ -15,6 +15,10 @@
 
 `POST /api/v1/sites/{id}/scenarios` — создать, `PUT /api/v1/scenarios/{id}` — заменить целиком (секреты при этом сохраняются).
 
+## Готовые сценарии
+
+`GET /api/v1/scenario-templates` отдаёт шесть готовых сценариев: `quick_check`, `normal_day`, `gradual_growth`, `find_ceiling`, `login_flow`, `api_health`. Каждый — готовое тело для `POST /api/v1/sites/{id}/scenarios`, уже обрезанное лимитами сервера (`MAX_RPS`, `MAX_DURATION_SEC`). `login_flow` и `api_health` помечены `needs_editing`: пути и тело запроса нужно поправить под свой сайт. В интерфейсе заготовка заполняет форму нового сценария, а сохраняет его сам пользователь. Таблица заготовок — в [QUICKSTART.md](QUICKSTART.md).
+
 ## Профили нагрузки
 
 | Тип | Параметры | Что делает |

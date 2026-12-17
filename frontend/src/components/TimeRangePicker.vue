@@ -91,11 +91,11 @@ function pick(key: RangePreset): void {
         <p class="field-label">{{ t('timeRange.custom') }}</p>
         <label class="field">
           <span class="field-hint">{{ t('timeRange.from') }}</span>
-          <input v-model="fromInput" class="input" type="datetime-local" :aria-invalid="invalid" />
+          <input v-model="fromInput" name="from_input" class="input" type="datetime-local" :aria-invalid="invalid" />
         </label>
         <label class="field">
           <span class="field-hint">{{ t('timeRange.to') }}</span>
-          <input v-model="toInput" class="input" type="datetime-local" :aria-invalid="invalid" />
+          <input v-model="toInput" name="to_input" class="input" type="datetime-local" :aria-invalid="invalid" />
         </label>
         <p v-if="invalid" class="field-error">{{ t('timeRange.invalid') }}</p>
         <button type="submit" class="btn btn-primary btn-sm">{{ t('timeRange.apply') }}</button>
@@ -117,12 +117,25 @@ function pick(key: RangePreset): void {
   width: 260px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow);
   padding: var(--space-3);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  /* На узком экране поповер раскрывается на ширину верхней панели. */
+  .picker {
+    position: static;
+  }
+
+  .popover {
+    left: var(--space-3);
+    right: var(--space-3);
+    width: auto;
+  }
 }
 
 .presets {

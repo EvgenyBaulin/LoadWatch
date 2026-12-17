@@ -171,8 +171,8 @@ class RecordingNotifiers:
 
 @pytest.fixture
 def fake_verifiers() -> dict[str, FakeVerifier]:
-    """Верификаторы ``dns`` и ``http`` без сети."""
-    return {"dns": FakeVerifier("dns"), "http": FakeVerifier("http")}
+    """Верификатор ``dns`` без сети."""
+    return {"dns": FakeVerifier("dns")}
 
 
 @pytest.fixture

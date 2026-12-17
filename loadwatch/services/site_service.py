@@ -123,7 +123,7 @@ class SiteService:
         logger.info("Site %s deleted by user %s", site_id, owner.id)
 
     def verification_info(self, owner: User, site_id: uuid.UUID) -> VerificationInfoOut:
-        """Токен, статус и инструкции для обоих способов."""
+        """Токен, статус и инструкция: какую TXT-запись добавить."""
         site = self.get(owner, site_id)
         target = target_of(site, self._settings)
         instructions = [
@@ -155,7 +155,7 @@ class SiteService:
             self._session.commit()
         if not result.ok:
             # Остальные неудачи статус не трогают: неудачная ручная попытка
-            # (например, выбран не тот способ) не отзывает прежнее подтверждение.
+            # (например, запись ещё не разошлась по DNS) не отзывает прежнее подтверждение.
             raise VerificationFailedError(
                 details={"reason": result.outcome.value, "detail": result.detail}
             )
@@ -189,7 +189,10 @@ class SiteService:
         )
         for site in due:
             try:
-                result = self._check(site, site.verification_method or "http")
+                if site.verification_method is None:
+                    result = self._check_local_confirmation()
+                else:
+                    result = self._check(site, site.verification_method)
             except Exception:  # ошибка одного сайта не должна останавливать всю пачку
                 logger.exception("Reverification of site %s crashed", site.id)
                 result = VerificationResult(VerificationOutcome.ERROR, "internal error")
@@ -209,6 +212,14 @@ class SiteService:
             self._session.commit()
             reports.append(ReverificationReport(site.id, site.owner_id, result.outcome, lost))
         return reports
+
+    def _check_local_confirmation(self) -> VerificationResult:
+        """Локальное подтверждение действует, пока разрешены частные адреса."""
+        if self._settings.allow_private_targets:
+            return VerificationResult(VerificationOutcome.VERIFIED)
+        return VerificationResult(
+            VerificationOutcome.TOKEN_NOT_FOUND, "local confirmation is not valid here"
+        )
 
     def _check(self, site: Site, method: str) -> VerificationResult:
         """SSRF-проверка адреса сайта, затем проверка токена выбранным способом."""

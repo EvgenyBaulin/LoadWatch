@@ -40,11 +40,10 @@ def test_config_from_env() -> None:
             "DEMO_CAPACITY_RPS": "7",
             "DEMO_USERNAME": "alice",
             "DEMO_PASSWORD": "pw",
-            "DEMO_VERIFY_TOKEN": "tok",
             "DEMO_ADMIN_TOKEN": "",
         }
     )
-    assert config == DemoConfig(15, 7, "alice", "pw", "tok", None)
+    assert config == DemoConfig(15, 7, "alice", "pw", None)
     assert DemoConfig.from_env({}) == DemoConfig()
 
 
@@ -115,19 +114,6 @@ def test_sessions_are_bounded() -> None:
         state.add_session()
     assert len(state.sessions) == MAX_SESSIONS
     assert first not in state.sessions
-
-
-def test_verification_file() -> None:
-    client = make_client(DemoConfig(verify_token="abc123"))
-    response = client.get("/.well-known/loadwatch-abc123.txt")
-    assert response.status_code == 200
-    assert response.text == "abc123"
-    assert client.get("/.well-known/loadwatch-other.txt").status_code == 404
-
-
-def test_verification_file_disabled_without_token() -> None:
-    client = make_client(DemoConfig(verify_token=None))
-    assert client.get("/.well-known/loadwatch-abc123.txt").status_code == 404
 
 
 def test_capacity_limit_returns_503_above_capacity() -> None:

@@ -68,6 +68,7 @@ export const useAuthStore = defineStore('auth', () => {
     tokenStorage.clear()
     token.value = null
     user.value = null
+    usePreferencesStore().forgetSite()
   }
 
   return { user, token, isAuthenticated, init, login, register, logout, updatePreferences }

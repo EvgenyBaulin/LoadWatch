@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // Узкая левая навигация: общие разделы и разделы текущего сайта.
 
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { usePreferencesStore } from '@/stores/preferences'
 import Icon, { type IconName } from './Icon.vue'
 
 const route = useRoute()
@@ -16,10 +17,16 @@ interface NavItem {
   active: boolean
 }
 
-const siteId = computed(() => {
+const prefs = usePreferencesStore()
+
+const routeSiteId = computed(() => {
   const id = route.params.siteId
   return typeof id === 'string' ? id : null
 })
+watch(routeSiteId, (id) => prefs.rememberSite(id), { immediate: true })
+
+// На страницах без siteId в адресе (запуск, редактор сценария, справка) берём последний открытый сайт.
+const siteId = computed(() => routeSiteId.value ?? prefs.lastSiteId)
 
 const items = computed<NavItem[]>(() => {
   const list: NavItem[] = [
@@ -29,11 +36,14 @@ const items = computed<NavItem[]>(() => {
     const base = `/sites/${siteId.value}`
     list.push(
       { to: `${base}/dashboard`, label: t('nav.dashboard'), icon: 'dashboard', active: route.name === 'dashboard' },
-      { to: `${base}/runs`, label: t('nav.runs'), icon: 'runs', active: route.name === 'runs' },
-      { to: base, label: t('nav.siteSettings'), icon: 'shield', active: route.name === 'site' },
+      { to: `${base}/runs`, label: t('nav.runs'), icon: 'runs', active: route.name === 'runs' || route.name === 'run' },
+      { to: base, label: t('nav.siteSettings'), icon: 'shield', active: route.name === 'site' || String(route.name).startsWith('scenario-') },
     )
   }
-  list.push({ to: '/channels', label: t('nav.channels'), icon: 'bell', active: route.name === 'channels' })
+  list.push(
+    { to: '/channels', label: t('nav.channels'), icon: 'bell', active: route.name === 'channels' },
+    { to: '/help', label: t('nav.help'), icon: 'help', active: route.name === 'help' },
+  )
   return list
 })
 </script>
@@ -80,7 +90,9 @@ const items = computed<NavItem[]>(() => {
   align-items: stretch;
   position: sticky;
   top: 0;
+  align-self: flex-start;
   height: 100vh;
+  height: 100dvh;
   z-index: 20;
 }
 
@@ -107,7 +119,7 @@ const items = computed<NavItem[]>(() => {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 7px 2px;
+  padding: 8px 0;
   color: var(--text-muted);
   border-left: 2px solid transparent;
   text-decoration: none;
@@ -126,26 +138,60 @@ const items = computed<NavItem[]>(() => {
 }
 
 .label {
-  font-size: 9.5px;
-  line-height: 1.1;
+  font-size: 11px;
+  line-height: 1.2;
   text-align: center;
-  max-width: 52px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Подпись показываем целиком, без многоточия: ширину колонки подбираем под самое длинное слово. */
   white-space: nowrap;
 }
 
+/* Меньше 640px навигация — нижняя панель на всю ширину, контент получает полную ширину. */
 @media (max-width: 640px) {
   .sidenav {
-    width: 48px;
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    height: auto;
+    flex-direction: row;
+    border-right: none;
+    border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
-  .label {
+  .brand {
     display: none;
   }
 
+  .items {
+    flex: 1;
+    flex-direction: row;
+    gap: 0;
+    padding: 0;
+  }
+
+  /* Ширина пунктов по содержимому: длинная подпись («Уведомления») не обрезается даже при 320px. */
+  .items li {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
   .item {
-    padding: 10px 2px;
+    height: var(--bottom-nav-height);
+    justify-content: center;
+    padding: 4px 3px;
+    border-left: none;
+    border-top: 2px solid transparent;
+  }
+
+  .item.active {
+    border-top-color: var(--accent);
+  }
+
+  .label {
+    font-size: 10.5px;
   }
 }
 </style>

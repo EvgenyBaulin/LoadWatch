@@ -78,6 +78,12 @@ export const router = createRouter({
       meta: { titleKey: tk('pages.channels') },
     },
     {
+      path: '/help',
+      name: 'help',
+      component: () => import('@/views/HelpView.vue'),
+      meta: { titleKey: tk('pages.help') },
+    },
+    {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
       component: () => import('@/views/NotFoundView.vue'),

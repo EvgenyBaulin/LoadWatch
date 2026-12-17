@@ -71,6 +71,14 @@ class ScenarioIn(BaseModel):
         return self
 
 
+class ScenarioTemplateOut(BaseModel):
+    """Готовый сценарий: ``scenario`` принимается созданием сценария как есть."""
+
+    id: str = Field(description="Стабильный машинный ключ; названия переводит фронтенд")
+    needs_editing: bool = Field(description="Пути или тело запроса нужно поправить под свой сайт")
+    scenario: ScenarioIn
+
+
 class SecretOut(BaseModel):
     """Секрет в ответах API: только имя и маска."""
 
@@ -142,6 +150,7 @@ __all__ = [
     "RequestStep",
     "ScenarioIn",
     "ScenarioOut",
+    "ScenarioTemplateOut",
     "SecretOut",
     "SecretsUpdate",
     "StepProfileIn",

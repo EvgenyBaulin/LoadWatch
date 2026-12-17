@@ -111,21 +111,21 @@ const SOURCES: RunSource[] = ['manual', 'schedule', 'hook']
       <form class="filters" :aria-label="t('runs.filters')" @submit.prevent>
         <label class="field">
           <span class="field-label">{{ t('runs.columns.status') }}</span>
-          <select v-model="filters.status" class="select">
+          <select v-model="filters.status" name="status" class="select">
             <option value="">{{ t('runs.any') }}</option>
             <option v-for="s in STATUSES" :key="s" :value="s">{{ t(RUN_STATUS_KEYS[s]) }}</option>
           </select>
         </label>
         <label class="field">
           <span class="field-label">{{ t('runs.columns.scenario') }}</span>
-          <select v-model="filters.scenario_id" class="select">
+          <select v-model="filters.scenario_id" name="scenario_id" class="select">
             <option value="">{{ t('runs.any') }}</option>
             <option v-for="s in scenarios.data.value?.items ?? []" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>
         </label>
         <label class="field">
           <span class="field-label">{{ t('runs.columns.source') }}</span>
-          <select v-model="filters.source" class="select">
+          <select v-model="filters.source" name="filters_source" class="select">
             <option value="">{{ t('runs.any') }}</option>
             <option v-for="s in SOURCES" :key="s" :value="s">{{ t(RUN_SOURCE_KEYS[s]) }}</option>
           </select>
@@ -168,7 +168,9 @@ const SOURCES: RunSource[] = ['manual', 'schedule', 'hook']
             </div>
           </template>
           <template #empty>
-            <EmptyState :title="t('runs.emptyTitle')" :text="t('runs.emptyText')" />
+            <EmptyState :title="t('runs.emptyTitle')" :text="t('runs.emptyText')">
+              <RouterLink :to="`/sites/${siteId}#run-now`" class="btn btn-primary">{{ t('runNow.start') }}</RouterLink>
+            </EmptyState>
           </template>
         </DataTable>
         <Pagination

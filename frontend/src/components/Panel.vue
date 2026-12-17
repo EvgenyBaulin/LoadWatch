@@ -29,7 +29,7 @@ withDefaults(defineProps<{ title?: string; description?: string; flush?: boolean
 .panel {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-panel);
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -40,20 +40,18 @@ withDefaults(defineProps<{ title?: string; description?: string; flush?: boolean
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: 6px var(--space-3);
-  border-bottom: 1px solid var(--border);
-  min-height: 34px;
+  padding: var(--space-3) var(--space-4) 0;
   flex-wrap: wrap;
 }
 
 .panel-title {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 
 .panel-desc {
   margin: 0;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--text-muted);
 }
 
@@ -65,12 +63,13 @@ withDefaults(defineProps<{ title?: string; description?: string; flush?: boolean
 }
 
 .panel-body {
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-4);
   flex: 1;
   min-width: 0;
 }
 
 .panel-body.flush {
-  padding: 0;
+  padding: var(--space-2) 0 0;
+  overflow-x: auto;
 }
 </style>

@@ -14,7 +14,7 @@ const pages = computed(() => Math.max(1, Math.ceil(props.total / props.limit)))
 
 <template>
   <nav class="pager" :aria-label="t('table.pagination')">
-    <span class="muted small">{{ t('table.pageOf', { page, pages }) }} · {{ t('table.total', { n: total }, total) }}</span>
+    <span class="muted small">{{ t('table.pageOf', { page, pages }) }}, {{ t('table.total', { n: total }, total) }}</span>
     <div class="row">
       <button type="button" class="btn btn-sm" :disabled="page <= 1" @click="emit('change', offset - limit)">
         {{ t('table.prev') }}

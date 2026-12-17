@@ -7,7 +7,7 @@
 # защиту от SSRF для всех пользователей, на публичном сервере так делать нельзя.
 # На одном ядре демо-сайт и генератор делят CPU — цифры демо ориентировочные.
 #
-# Настройки демо (DEMO_VERIFY_TOKEN, DEMO_CAPACITY_RPS, DEMO_LATENCY_MS …) —
+# Настройки демо (DEMO_CAPACITY_RPS, DEMO_LATENCY_MS …) —
 # в необязательном файле /etc/loadwatch/demo.env (права 640, root:loadwatch).
 [Unit]
 Description=LoadWatch demo target

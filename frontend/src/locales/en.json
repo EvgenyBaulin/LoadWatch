@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "LoadWatch",
-    "titleWithPage": "{page} · LoadWatch",
+    "titleWithPage": "{page} — LoadWatch",
     "tagline": "Scheduled load testing and performance monitoring for your sites",
     "home": "LoadWatch home",
     "skipToContent": "Skip to content"
@@ -16,8 +16,9 @@
     "run": "Run",
     "scenarioNew": "New scenario",
     "scenarioEdit": "Scenario editor",
-    "channels": "Notifications and settings",
-    "notFound": "Page not found"
+    "channels": "Notifications",
+    "notFound": "Page not found",
+    "help": "How it works"
   },
   "nav": {
     "main": "Main navigation",
@@ -25,7 +26,8 @@
     "dashboard": "Dashboard",
     "runs": "Runs",
     "siteSettings": "Site",
-    "channels": "Alerts"
+    "channels": "Notifications",
+    "help": "Help"
   },
   "common": {
     "loading": "Loading…",
@@ -46,7 +48,12 @@
     "removeRow": "Remove row {n}"
   },
   "units": {
-    "rps": "{value} rps"
+    "rps": "{value} rps",
+    "requests": "{n} request | {n} requests",
+    "requestsPerSecond": "{n} request per second | {n} requests per second",
+    "perSecond": "request per second | requests per second",
+    "seconds": "{n} second | {n} seconds",
+    "steps": "{n} load step | {n} load steps"
   },
   "language": {
     "switch": "Interface language",
@@ -77,7 +84,12 @@
     "login": "Sign in",
     "register": "Create account",
     "noAccount": "No account yet?",
-    "haveAccount": "Already registered?"
+    "haveAccount": "Already registered?",
+    "art": {
+      "ceiling": "ceiling",
+      "response": "response time",
+      "load": "load"
+    }
   },
   "errors": {
     "unknown": "Something went wrong. Please try again.",
@@ -174,7 +186,7 @@
     "namePlaceholder": "Defaults to the host name",
     "add": "Add site",
     "added": "Site added. Confirm ownership to start testing.",
-    "addHint": "Only sites you own can be tested: after adding, confirm ownership with a DNS record or a file.",
+    "addHint": "Only sites you own can be tested. After adding, confirm ownership with a DNS TXT record.",
     "listTitle": "Sites",
     "columns": {
       "site": "Site",
@@ -192,13 +204,14 @@
     "regression": "Regression",
     "noRuns": "No runs",
     "emptyTitle": "No sites yet",
-    "emptyText": "Add your first site above, confirm ownership and create a scenario."
+    "emptyText": "Add your first site, then confirm ownership and create a scenario.",
+    "howItWorks": "How it works"
   },
   "site": {
     "scenariosTitle": "Scenarios",
     "newScenario": "New scenario",
     "noScenariosTitle": "No scenarios",
-    "noScenariosText": "A scenario describes the load profile and the sequence of requests.",
+    "noScenariosText": "A scenario says what to request and how often. The easiest start is a ready-made one: pick it, change what you need and save.",
     "scenarioName": "Name",
     "scenarioProfile": "Load profile",
     "scenarioSteps": "Steps",
@@ -212,26 +225,23 @@
     "deleteText": "The site, its scenarios, schedule and run history will be deleted permanently.",
     "delete": "Delete site",
     "deleteConfirm": "Delete site “{name}” with all its data?",
-    "deleted": "Site deleted"
+    "deleted": "Site deleted",
+    "createFromTemplate": "Create from a ready-made scenario"
   },
   "verification": {
     "title": "Ownership verification",
-    "intro": "Choose one of the methods below. Load tests are allowed only for verified sites.",
+    "intro": "Add a TXT record to the DNS zone of the site's domain. Load tests are allowed only for verified sites.",
     "verifiedVia": "Verified via {method}, last check: {date}.",
+    "verifiedLocally": "Confirmed by the local command (development only), last check: {date}.",
     "reverify": "Ownership is re-checked every {n} day. | Ownership is re-checked every {n} days.",
     "dns": "DNS",
-    "http": "HTTP file",
     "dnsTitle": "DNS TXT record",
-    "dnsText": "Add a TXT record to the domain DNS zone. Propagation may take a few minutes.",
-    "httpTitle": "File on the site",
-    "httpText": "Publish a file at this path with the exact content below.",
+    "dnsText": "Add a TXT record to the domain DNS zone.",
+    "propagationHint": "A new DNS record may take several minutes to become visible. You can repeat the check.",
     "recordName": "Name",
     "recordType": "Type",
     "recordValue": "Value",
-    "filePath": "Path",
-    "fileContent": "Content",
     "verifyDns": "Check DNS record",
-    "verifyHttp": "Check file",
     "checking": "Checking…",
     "success": "Ownership confirmed"
   },
@@ -271,8 +281,6 @@
   "dashboard": {
     "site": "Site",
     "refresh": "Refresh now",
-    "notVerified": "Ownership of this site is not confirmed: new runs are blocked.",
-    "goVerify": "Verify",
     "saturatedRuns": "{n} run in this range saturated the load generator: its numbers are not reliable (marked with a triangle). | {n} runs in this range saturated the load generator: their numbers are not reliable (marked with triangles).",
     "truncated": "Too many runs in this range: only part of them is shown. Narrow the range.",
     "noData": "No data",
@@ -280,6 +288,29 @@
     "recentRuns": "Runs in range",
     "allRuns": "All runs",
     "lastRun": "Last finished run:"
+  },
+  "verdict": {
+    "label": "Site verdict",
+    "noRuns": "No tests in this period.",
+    "notVerified": "The site is not verified — tests do not run.",
+    "verify": "Confirm ownership",
+    "regression": "Worse than usual: p95 is {now} against {baseline}.",
+    "regressionGeneric": "Worse than usual: results have drifted from the baseline.",
+    "failed": "The last test failed: {reason}.",
+    "sloMissed": "The last test missed the SLO: p95 {p95}, errors {rate}.",
+    "holds": "Holds about {rps}.",
+    "holdsAtLeast": "Holds at least {rps}.",
+    "rps": "{n} request per second | {n} requests per second",
+    "numbers": "p95 is {p95}, errors {rate}.",
+    "lastTest": "The last test ran {when}.",
+    "running": "A test is running; results will appear when it finishes.",
+    "cancelled": "The last test was cancelled, so there are no results.",
+    "noMetrics": "The last test has no results.",
+    "holdsStep": "Holds about {rps}. Above that, errors or slowdowns begin.",
+    "holdsAtLeastStep": "Holds at least {rps}: the limit was not found in this test.",
+    "stepNoCeiling": "The last test was a step-load test and found no limit.",
+    "ordinary": "In an ordinary test p95 was {p95}, errors {rate}.",
+    "sloMissedStep": "The last test missed the SLO."
   },
   "timeRange": {
     "title": "Time range",
@@ -326,7 +357,10 @@
       "warn": "close to the limit",
       "bad": "target exceeded",
       "neutral": "no threshold"
-    }
+    },
+    "stepLoadErrors": "errors on the last step of a step-load test are expected",
+    "runsInPeriod": "{n} run in the selected period | {n} runs in the selected period",
+    "noSloGuide": "no target set; as a guide, up to {value}"
   },
   "charts": {
     "latencyTitle": "Latency p50 / p95 / p99",
@@ -596,7 +630,18 @@
       "willRemove": "Will be deleted on save",
       "invalidName": "Secret names: Latin letters, digits and _, not starting with a digit.",
       "missing": "The flow uses {n} secret that is not set: | The flow uses {n} secrets that are not set:"
-    }
+    },
+    "summary": {
+      "constant": "About {total} will be sent over {duration}, at {rate}.",
+      "ramp_up": "The load will grow smoothly from {from} to {to} over {ramp}.",
+      "hold": "Then it will stay there for {hold}.",
+      "total": "About {total} will be sent in total.",
+      "step": "Up to {steps} of {duration} each: {rates} {unit}.",
+      "stepStop": "The test stops earlier if errors go above {pct}%.",
+      "perPass": "One pass of the flow sends {requests}. The numbers above already count them.",
+      "heavy": "This is a noticeable load. Run it at quiet hours."
+    },
+    "replaceConfirm": "Replace what you entered with the ready-made scenario?"
   },
   "dryRun": {
     "title": "Dry run",
@@ -696,5 +741,188 @@
     "title": "Page not found",
     "text": "The link may be outdated or mistyped.",
     "back": "Back to sites"
+  },
+  "templates": {
+    "title": "Start from a ready-made scenario",
+    "intro": "Pick one and it fills in the form below. Nothing is saved until you press Save.",
+    "blank": "Start with an empty scenario",
+    "needsEditing": "Needs editing",
+    "editNoteGeneric": "This scenario needs changes for your site: check the paths, request bodies and secrets.",
+    "load": {
+      "constant": "{rate}, {duration}, about {total} in total",
+      "ramp_up": "From {from} to {to} over {duration}, about {total} in total",
+      "step": "Up to {steps} of {duration}, from {from} to {to}"
+    },
+    "quick_check": {
+      "name": "Quick check",
+      "description": "Checks that the site is alive and answers fast. A light load, a good place to start."
+    },
+    "normal_day": {
+      "name": "Ordinary day",
+      "description": "A steady flow of visitors, like on a normal working day."
+    },
+    "gradual_growth": {
+      "name": "Gradual growth",
+      "description": "More and more visitors arrive. Shows at what load the site starts to slow down."
+    },
+    "find_ceiling": {
+      "name": "Find the ceiling",
+      "description": "The load grows in steps until the site starts to fail. Shows how much it can take. Run it at quiet hours."
+    },
+    "login_flow": {
+      "name": "Sign in to an account",
+      "description": "Opens the home page, signs in and visits a private page.",
+      "editNote": "What to change: the /login and /account paths to yours, and the username in the body of the login step. Set the password in the PASSWORD secret below. If sign-in returns the token in a field other than token, fix the extraction rule."
+    },
+    "api_health": {
+      "name": "API check",
+      "description": "Calls the health address of your API and expects a 200 answer.",
+      "editNote": "What to change: the /api/health path to the health address of your API."
+    }
+  },
+  "help": {
+    "hint": {
+      "open": "Help: {term}"
+    },
+    "page": {
+      "title": "How it works",
+      "what": {
+        "title": "What LoadWatch does and why",
+        "text1": "LoadWatch visits your site the way many visitors would at the same time, and does it on a schedule.",
+        "text2": "It measures how fast and how reliably the site answers.",
+        "text3": "If things got worse than usual, it tells you. You learn about a slowdown before visitors write to you about it."
+      },
+      "steps": {
+        "title": "Five steps",
+        "add": {
+          "title": "Add your site",
+          "text": "Enter the address of the site, for example https://example.com. You can only add sites you own."
+        },
+        "verify": {
+          "title": "Confirm the site is yours",
+          "text": "Testing someone else's site looks like an attack, so LoadWatch first checks that the site is yours. To do that, add a TXT record to the DNS of your domain. Its name and value are shown on the site page. Add the record in the DNS panel of your domain registrar or hosting and press Check DNS record. The record usually shows up within a few minutes. If the check fails, wait and try again."
+        },
+        "pick": {
+          "title": "Pick a ready-made scenario",
+          "text": "A scenario describes what to request and how often. Start with Quick check: it is a light load. You can change the scenario later."
+        },
+        "run": {
+          "title": "Run it once and look at the result",
+          "text": "Press Run now on the site page. In about a minute you see the numbers and a verdict on how the site holds up. If the scenario signs in, do a dry run first."
+        },
+        "schedule": {
+          "title": "Turn on a schedule and notifications",
+          "text": "Let the test run by itself, for example once an hour. Add a notification channel, such as Telegram or email, to get a message when things get worse."
+        }
+      },
+      "load": {
+        "title": "How to choose the load",
+        "start": "Start with Quick check: 2 requests per second for 30 seconds. Almost any site can take that.",
+        "estimateTitle": "How to estimate the load from visitors",
+        "estimate": "Take the number of visitors in your busiest hour, divide it by 3600 and multiply by the number of pages one visitor opens. The result is requests per second. Count pages only, not images and scripts.",
+        "example": "Example: at the peak hour 7,200 visitors come, each opens 3 pages. 7,200 ÷ 3,600 × 3 = 6 requests per second. To check your margin, try 2 to 3 times more: 12 to 18 requests per second.",
+        "never": "Do not start with the maximum. Grow step by step: a quick check first, then an ordinary day, then growth.",
+        "quiet": "Run heavy tests at quiet hours, for example at night. If the site slows down, fewer visitors are affected.",
+        "real": "The test hits your real site, its real database and third-party services such as email, payments and search. Requests may create orders and send emails. Do not point the test at pages that charge money or send messages.",
+        "templatesTitle": "Ready-made scenarios"
+      },
+      "read": {
+        "title": "How to read the result"
+      },
+      "shapes": {
+        "title": "Three load shapes",
+        "when": "When to choose it:"
+      },
+      "limits": {
+        "title": "Limits and safety",
+        "unverified": "LoadWatch does not run a test on a site whose ownership is not confirmed.",
+        "internal": "It does not call internal addresses: localhost, local network addresses and service addresses. This keeps private systems from being reached through the service.",
+        "limits": "The server owner sets the highest number of scenario passes per second and the longest test, and a three-step scenario sends three times as many requests per second as passes. If you ask for more, the load is cut to the limit. The editor shows what will really run.",
+        "cooldown": "There is a pause between tests of the same site, 5 minutes by default. A new test cannot start sooner."
+      },
+      "next": {
+        "text": "Ready to start?",
+        "sites": "Go to sites"
+      },
+      "toc": "Sections"
+    },
+    "glossary": {
+      "rps": {
+        "name": "Requests per second (RPS)",
+        "text": "How many requests per second reach the site. For example, 10 requests per second for a minute is about 600 requests."
+      },
+      "p50": {
+        "name": "p50 (median)",
+        "text": "Half of the requests were faster than this time. If p50 is 120 ms, 50 requests out of 100 answered in less than 120 ms. This is a typical request."
+      },
+      "p95": {
+        "name": "p95",
+        "text": "95 requests out of 100 were faster than this time. If p95 is 800 ms, 5 requests out of 100 were slower. This is what the less lucky visitors see."
+      },
+      "p99": {
+        "name": "p99",
+        "text": "99 requests out of 100 were faster than this time. It shows the slowest answers. If p99 is 3 s, one request out of 100 waited longer than three seconds."
+      },
+      "errorRate": {
+        "name": "Error rate",
+        "text": "The share of requests that failed: the site answered with a 5xx error, did not answer in time, or the answer failed a check. 1% means 1 request out of 100 failed."
+      },
+      "apdex": {
+        "name": "Apdex",
+        "text": "A score from 0 to 1, where 1 means all requests are fast. A request faster than the threshold T counts as good, up to 4T as tolerable, slower as bad. If T is 500 ms, an answer under 500 ms is good. From 0.85 up is good, below 0.7 is bad."
+      },
+      "slo": {
+        "name": "SLO (your own target)",
+        "text": "A target you set yourself. For example: p95 no more than 1000 ms and errors no more than 1%. If a test meets the target, it counts as successful."
+      },
+      "ceiling": {
+        "name": "Capacity ceiling",
+        "text": "The highest request rate the site took without extra errors or slowdown. A step test finds it. If the ceiling is 40 requests per second, the site began to fail at the next step of 50."
+      },
+      "regression": {
+        "name": "Regression",
+        "text": "A change for the worse compared with the usual results of this site. For example, p95 was 300 ms and is now 500 ms. LoadWatch compares a run with several earlier ones and tells you when it is clearly worse."
+      },
+      "saturated": {
+        "name": "Generator saturated",
+        "text": "The result is not reliable: the bottleneck was the server that creates the load, not your site. Such runs are left out of comparisons. Lower the load and run the test again."
+      }
+    },
+    "shapes": {
+      "constant": {
+        "text": "The same load for the whole test.",
+        "when": "for a check on an ordinary day and for regular scheduled checks."
+      },
+      "ramp_up": {
+        "text": "The load grows smoothly from small to large, then holds.",
+        "when": "to see at what load the site starts to slow down."
+      },
+      "step": {
+        "text": "The load grows in steps: at equal intervals the same number of requests is added. The test stops when there are too many errors.",
+        "when": "to find the ceiling by running the test at quiet hours."
+      }
+    },
+    "fields": {
+      "rate": "How many times per second the whole flow of steps runs. With a single step this equals requests per second. Start with 2, use 10 for an ordinary day.",
+      "duration_sec": "How many seconds the test lasts. Start with 30. A short test quickly shows whether the site is alive, a stable picture needs a minute or two.",
+      "start_rate": "The rate the growth starts from, passes per second. Start with 1.",
+      "end_rate": "The rate the load grows to. Start with 30 or three times your usual load.",
+      "ramp_sec": "Over how many seconds the load grows from the start rate to the end rate. Longer is smoother. Start with 60.",
+      "hold_sec": "How many seconds to keep the end rate after the growth. It shows how the site behaves under a steady load. Start with 30, or 0.",
+      "step_start_rate": "The rate of the first step, passes per second. Start with 10.",
+      "step_rate": "How much the rate grows at each next step. Start with 10: the steps will be 10, 20, 30.",
+      "step_duration_sec": "How many seconds one step lasts, at least 5. Start with 20: that is enough to notice a slowdown.",
+      "max_steps": "The most steps to run. The test stops earlier if the site starts to fail. Start with 5.",
+      "max_error_rate_pct": "If more than this share of requests fail at a step, the test stops and the previous step becomes the ceiling. Start with 5.",
+      "max_p95_ms": "Optional. If p95 at a step goes above this value, the test stops. Leave it empty if only errors matter. Start with 1000.",
+      "sloP95": "Your speed target: the number of milliseconds that 5 requests out of 100 must not exceed. Start with 1000, which is one second. Empty means no speed target.",
+      "sloError": "What share of errors is acceptable. Start with 1%. Empty means no error target.",
+      "apdexT": "The threshold for fast, in milliseconds, used for the Apdex score. A request faster than it counts as good. Start with 500.",
+      "expectedStatus": "Which response codes count as success. Separate them with commas: 200 or 2xx. If empty, any success or redirect (2xx and 3xx) is accepted.",
+      "extract": "Takes a value from the response, for example a token after sign-in, and lets later steps use it by variable name. Only needed for scenarios that sign in. For JSON give the path to the field, for example token.",
+      "secrets": "Passwords and keys are stored apart from the steps, encrypted. In the steps refer to a secret by name: secret.PASSWORD in double curly braces. After saving, the value is not shown.",
+      "dryRun": "One pass through the steps with no load. It checks that the addresses, request body and sign-in work before a real test. Run it after every change to the steps.",
+      "schedule": "A beginner needs a rare schedule. Quick check once an hour: 0 * * * *. The heavy Find the ceiling test once a day at night: 0 3 * * *. Time uses the selected time zone. The buttons below fill in ready expressions."
+    }
   }
 }

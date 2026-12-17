@@ -18,6 +18,7 @@ import type {
   RunSource,
   RunStatus,
   ScenarioIn,
+  ScenarioTemplate,
   ScenarioOut,
   ScheduleIn,
   ScheduleOut,
@@ -62,6 +63,10 @@ export const sitesApi = {
   schedule: (id: string) => http.get<ScheduleOut | null>(`/sites/${id}/schedule`),
   saveSchedule: (id: string, body: ScheduleIn) => http.put<ScheduleOut>(`/sites/${id}/schedule`, body),
   triggerToken: (id: string) => http.post<TriggerTokenOut>(`/sites/${id}/trigger-token`),
+}
+
+export const scenarioTemplatesApi = {
+  list: () => http.get<ScenarioTemplate[]>('/scenario-templates'),
 }
 
 export const scenariosApi = {

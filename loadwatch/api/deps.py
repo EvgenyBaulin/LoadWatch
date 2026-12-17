@@ -22,6 +22,7 @@ from loadwatch.services.run_queue_service import RunQueueService
 from loadwatch.services.scenario_service import ScenarioService
 from loadwatch.services.schedule_service import ScheduleService
 from loadwatch.services.site_service import SiteService
+from loadwatch.services.template_service import ScenarioTemplateService
 
 _bearer = HTTPBearer(auto_error=False, description="Access token from /auth/login")
 
@@ -80,6 +81,14 @@ def get_scenario_service(
 
 
 ScenarioServiceDep = Annotated[ScenarioService, Depends(get_scenario_service)]
+
+
+def get_template_service(settings: SettingsDep) -> ScenarioTemplateService:
+    """Сервис готовых сценариев."""
+    return ScenarioTemplateService(settings)
+
+
+TemplateServiceDep = Annotated[ScenarioTemplateService, Depends(get_template_service)]
 
 
 def get_run_queue_service(session: SessionDep, settings: SettingsDep) -> RunQueueService:

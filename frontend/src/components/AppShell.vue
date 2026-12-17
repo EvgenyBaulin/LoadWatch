@@ -43,6 +43,13 @@ main {
   min-width: 0;
 }
 
+/* Под нижней навигацией (меньше 640px) ничего не прячется. */
+@media (max-width: 640px) {
+  main {
+    padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom));
+  }
+}
+
 main:focus {
   outline: none;
 }

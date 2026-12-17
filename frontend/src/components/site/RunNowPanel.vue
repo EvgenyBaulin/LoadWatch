@@ -45,7 +45,7 @@ async function start(): Promise<void> {
 </script>
 
 <template>
-  <Panel :title="t('runNow.title')">
+  <Panel id="run-now" :title="t('runNow.title')">
     <p v-if="site.verification_status !== 'verified'" class="callout callout-warning small">
       {{ t('runNow.needsVerification') }}
     </p>
@@ -53,13 +53,13 @@ async function start(): Promise<void> {
     <form v-else class="run-form" @submit.prevent="start">
       <label class="field">
         <span class="field-label">{{ t('runNow.scenario') }}</span>
-        <select v-model="scenarioId" class="select">
+        <select v-model="scenarioId" name="scenario_id" class="select">
           <option v-for="s in scenarios" :key="s.id" :value="s.id">{{ s.name }}</option>
         </select>
       </label>
       <label class="field">
         <span class="field-label">{{ t('runNow.label') }}</span>
-        <input v-model="label" class="input" maxlength="200" :placeholder="t('runNow.labelPlaceholder')" />
+        <input v-model="label" name="label" class="input" maxlength="200" :placeholder="t('runNow.labelPlaceholder')" />
       </label>
       <button type="submit" class="btn btn-primary" :disabled="busy || !scenarioId">
         <Icon name="play" :size="13" />

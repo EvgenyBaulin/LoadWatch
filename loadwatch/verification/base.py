@@ -37,8 +37,8 @@ class VerificationInstructions:
     """Что владелец должен разместить, чтобы пройти проверку."""
 
     method: str
-    record_name: str  # имя DNS-записи или путь файла
-    record_value: str  # значение TXT-записи или содержимое файла
+    record_name: str  # где разместить: имя DNS-записи
+    record_value: str  # что разместить: значение TXT-записи
 
 
 class OwnershipVerifier(ABC):
@@ -56,7 +56,7 @@ class OwnershipVerifier(ABC):
 
 
 class VerifierRegistry:
-    """Реестр верификаторов по имени способа (``dns``, ``http``)."""
+    """Реестр верификаторов по имени способа (сейчас только ``dns``)."""
 
     def __init__(self, verifiers: list[OwnershipVerifier]) -> None:
         self._verifiers = {verifier.method: verifier for verifier in verifiers}

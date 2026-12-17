@@ -22,8 +22,8 @@ function remove(index: number): void {
   <fieldset class="kv">
     <legend>{{ legend }}</legend>
     <div v-for="(item, index) in items" :key="index" class="kv-row">
-      <input v-model="item.key" class="input mono" :placeholder="keyPlaceholder" :aria-label="`${legend}: ${keyPlaceholder} ${index + 1}`" />
-      <input v-model="item.value" class="input mono" :placeholder="valuePlaceholder" :aria-label="`${legend}: ${valuePlaceholder} ${index + 1}`" />
+      <input v-model="item.key" name="item_key" class="input mono" :placeholder="keyPlaceholder" :aria-label="`${legend}: ${keyPlaceholder} ${index + 1}`" />
+      <input v-model="item.value" name="item_value" class="input mono" :placeholder="valuePlaceholder" :aria-label="`${legend}: ${valuePlaceholder} ${index + 1}`" />
       <button type="button" class="btn btn-ghost btn-icon btn-sm" :aria-label="t('common.removeRow', { n: index + 1 })" @click="remove(index)">
         <Icon name="trash" :size="13" />
       </button>

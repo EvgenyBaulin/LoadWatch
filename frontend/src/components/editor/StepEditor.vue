@@ -8,7 +8,9 @@ import type { FieldError } from '@/composables/useErrorText'
 import { tk } from '@/i18n'
 import { BODY_TYPE_KEYS, EXTRACT_SOURCE_KEYS } from '@/i18n/labels'
 import { HTTP_METHODS, jsonError, type StepForm } from '@/utils/scenarioForm'
+import HelpHint from '@/components/HelpHint.vue'
 import Icon from '@/components/Icon.vue'
+import LabelWithHint from '@/components/LabelWithHint.vue'
 import KeyValueEditor from './KeyValueEditor.vue'
 
 const props = defineProps<{
@@ -90,12 +92,12 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
       <div class="grid-main">
         <label class="field">
           <span class="field-label">{{ t('editor.step.name') }}</span>
-          <input v-model="step.name" class="input" maxlength="100" required :aria-invalid="Boolean(err('name'))" />
+          <input v-model="step.name" name="step_name" class="input" maxlength="100" required :aria-invalid="Boolean(err('name'))" />
           <span v-if="err('name')" class="field-error">{{ err('name')?.text }}</span>
         </label>
         <label class="field">
           <span class="field-label">{{ t('editor.step.method') }}</span>
-          <select v-model="step.method" class="select">
+          <select v-model="step.method" name="step_method" class="select">
             <option v-for="m in HTTP_METHODS" :key="m" :value="m">{{ m }}</option>
           </select>
         </label>
@@ -103,6 +105,7 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
           <span class="field-label">{{ t('editor.step.path') }}</span>
           <input
             v-model="step.path"
+            name="path"
             class="input mono"
             maxlength="2000"
             required
@@ -133,6 +136,7 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
         <template v-if="step.bodyType === 'json' || step.bodyType === 'raw'">
           <textarea
             v-model="step.bodyText"
+            name="body_text"
             class="textarea"
             rows="5"
             spellcheck="false"
@@ -152,20 +156,23 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
         />
         <label v-if="step.bodyType !== 'none'" class="field ct">
           <span class="field-label">{{ t('editor.body.contentType') }}</span>
-          <input v-model="step.contentType" class="input mono" maxlength="200" :placeholder="t('editor.body.contentTypePlaceholder')" />
+          <input v-model="step.contentType" name="content_type" class="input mono" maxlength="200" :placeholder="t('editor.body.contentTypePlaceholder')" />
         </label>
         <span v-if="err('body')" class="field-error">{{ err('body')?.text }} <span v-if="err('body')?.detail" class="muted">{{ err('body')?.detail }}</span></span>
       </fieldset>
 
       <fieldset class="stack-sm">
         <legend>{{ t('editor.extract.title') }}</legend>
-        <p class="field-hint">{{ t('editor.extract.hint') }}</p>
+        <p class="field-hint hint-row">
+          {{ t('editor.extract.hint') }}
+          <HelpHint :term="t('editor.extract.title')" :text="t('help.fields.extract')" />
+        </p>
         <div v-for="(rule, ri) in step.extract" :key="ri" class="extract-row">
-          <input v-model="rule.var" class="input mono" maxlength="50" :placeholder="t('editor.extract.var')" :aria-label="`${t('editor.extract.var')} ${ri + 1}`" :aria-invalid="Boolean(err(`extract.${ri}.var`))" />
-          <select v-model="rule.source" class="select" :aria-label="`${t('editor.extract.source')} ${ri + 1}`">
+          <input v-model="rule.var" name="var" class="input mono" maxlength="50" :placeholder="t('editor.extract.var')" :aria-label="`${t('editor.extract.var')} ${ri + 1}`" :aria-invalid="Boolean(err(`extract.${ri}.var`))" />
+          <select v-model="rule.source" name="rule_source" class="select" :aria-label="`${t('editor.extract.source')} ${ri + 1}`">
             <option v-for="src in SOURCES" :key="src" :value="src">{{ t(EXTRACT_SOURCE_KEYS[src]) }}</option>
           </select>
-          <input v-model="rule.expr" class="input mono" maxlength="500" :placeholder="t(EXPR_PLACEHOLDER[rule.source])" :aria-label="`${t('editor.extract.expr')} ${ri + 1}`" :aria-invalid="Boolean(err(`extract.${ri}.expr`))" />
+          <input v-model="rule.expr" name="expr" class="input mono" maxlength="500" :placeholder="t(EXPR_PLACEHOLDER[rule.source])" :aria-label="`${t('editor.extract.expr')} ${ri + 1}`" :aria-invalid="Boolean(err(`extract.${ri}.expr`))" />
           <button type="button" class="btn btn-ghost btn-icon btn-sm" :aria-label="t('common.removeRow', { n: ri + 1 })" @click="removeRule(ri)">
             <Icon name="trash" :size="13" />
           </button>
@@ -177,19 +184,19 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
       </fieldset>
 
       <div class="grid-checks">
-        <label class="field">
-          <span class="field-label">{{ t('editor.step.expectedStatus') }}</span>
-          <input v-model="step.expectedStatus" class="input mono" :placeholder="t('editor.step.expectedStatusPlaceholder')" :aria-invalid="Boolean(err('expected_status'))" />
+        <div class="field">
+          <LabelWithHint :for="`${id}-status`" :label="t('editor.step.expectedStatus')" :hint="t('help.fields.expectedStatus')" />
+          <input :id="`${id}-status`" v-model="step.expectedStatus" name="expected_status" class="input mono" :placeholder="t('editor.step.expectedStatusPlaceholder')" :aria-invalid="Boolean(err('expected_status'))" />
           <span v-if="err('expected_status')" class="field-error">{{ err('expected_status')?.text }}</span>
           <span v-else class="field-hint">{{ t('editor.step.expectedStatusHint') }}</span>
-        </label>
+        </div>
         <label class="field">
           <span class="field-label">{{ t('editor.step.assertContains') }}</span>
-          <input v-model="step.assertContains" class="input" maxlength="1000" :placeholder="t('editor.step.assertPlaceholder')" />
+          <input v-model="step.assertContains" name="assert_contains" class="input" maxlength="1000" :placeholder="t('editor.step.assertPlaceholder')" />
         </label>
         <label class="field">
           <span class="field-label">{{ t('editor.step.thinkMs') }}</span>
-          <input v-model.number="step.thinkMs" class="input num" type="number" min="0" max="60000" step="100" :aria-invalid="Boolean(err('think_ms'))" />
+          <input v-model.number="step.thinkMs" name="think_ms" class="input num" type="number" min="0" max="60000" step="100" :aria-invalid="Boolean(err('think_ms'))" />
           <span v-if="err('think_ms')" class="field-error">{{ err('think_ms')?.text }}</span>
         </label>
       </div>
@@ -206,13 +213,12 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
 <style scoped>
 .step {
   border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
   border-radius: var(--radius);
   background: var(--surface-2);
 }
 
 .step.invalid {
-  border-left-color: var(--error);
+  border-color: var(--error);
 }
 
 .step-head {
@@ -226,7 +232,7 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
 
 .toggle {
   height: auto;
-  min-height: 24px;
+  min-height: 28px;
   min-width: 0;
   justify-content: flex-start;
   overflow: hidden;
@@ -239,6 +245,14 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.hint-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  margin: 0;
 }
 
 .collapsed {
@@ -262,6 +276,26 @@ const EXPR_PLACEHOLDER: Record<ExtractSource, string> = {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: var(--space-2);
+}
+
+/* Подпись, поле и пояснение полей одной строки лежат на общих линиях (см. .form-grid). */
+.grid-main,
+.grid-checks {
+  align-items: end;
+}
+
+.grid-main > .field,
+.grid-checks > .field {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  row-gap: 4px;
+  align-content: end;
+}
+
+.grid-main > .field > :first-child,
+.grid-checks > .field > :first-child {
+  align-self: end;
 }
 
 .extract-row {

@@ -42,7 +42,7 @@ export const marksPlugin: Plugin = {
     const { top, bottom, left, right } = chart.chartArea
     const ctx = chart.ctx
     ctx.save()
-    ctx.font = options.font ?? '10px system-ui, sans-serif'
+    ctx.font = options.font ?? '12px system-ui, sans-serif'
     ctx.textBaseline = 'top'
     let lastLabelEnd = -Infinity
     for (const mark of [...marks].sort((a, b) => a.x - b.x)) {

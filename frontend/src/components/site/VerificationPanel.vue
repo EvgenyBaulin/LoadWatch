@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Подтверждение владения сайтом: TXT-запись DNS или файл по HTTP.
+// Подтверждение владения сайтом: TXT-запись DNS.
 
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -42,7 +42,7 @@ async function verify(method: VerificationMethod): Promise<void> {
 </script>
 
 <template>
-  <Panel :title="t('verification.title')">
+  <Panel id="verification" :title="t('verification.title')">
     <template #actions>
       <StatusBadge kind="site" :status="site.verification_status" />
     </template>
@@ -51,28 +51,31 @@ async function verify(method: VerificationMethod): Promise<void> {
     <div v-else-if="info.data.value" class="stack">
       <p v-if="site.verification_status === 'verified'" class="small">
         {{
-          t('verification.verifiedVia', {
-            method: site.verification_method === 'dns' ? t('verification.dns') : t('verification.http'),
-            date: fmt.dateTime(info.data.value.last_verified_at),
-          })
+          site.verification_method
+            ? t('verification.verifiedVia', {
+              method: t('verification.dns'),
+              date: fmt.dateTime(info.data.value.last_verified_at),
+            })
+            : t('verification.verifiedLocally', {
+              date: fmt.dateTime(info.data.value.last_verified_at),
+            })
         }}
         {{ t('verification.reverify', { n: info.data.value.reverify_days }, info.data.value.reverify_days) }}
       </p>
       <p v-else class="small">{{ t('verification.intro') }}</p>
       <div class="methods">
         <section v-for="item in info.data.value.instructions" :key="item.method" class="method">
-          <h3>{{ item.method === 'dns' ? t('verification.dnsTitle') : t('verification.httpTitle') }}</h3>
-          <p class="small muted">
-            {{ item.method === 'dns' ? t('verification.dnsText') : t('verification.httpText') }}
-          </p>
+          <h3>{{ t('verification.dnsTitle') }}</h3>
+          <p class="small muted">{{ t('verification.dnsText') }}</p>
           <dl class="dl">
-            <dt>{{ item.method === 'dns' ? t('verification.recordName') : t('verification.filePath') }}</dt>
+            <dt>{{ t('verification.recordName') }}</dt>
             <dd class="row"><code>{{ item.record_name }}</code><CopyButton :text="item.record_name" /></dd>
-            <dt v-if="item.method === 'dns'">{{ t('verification.recordType') }}</dt>
-            <dd v-if="item.method === 'dns'"><code>TXT</code></dd>
-            <dt>{{ item.method === 'dns' ? t('verification.recordValue') : t('verification.fileContent') }}</dt>
+            <dt>{{ t('verification.recordType') }}</dt>
+            <dd><code>TXT</code></dd>
+            <dt>{{ t('verification.recordValue') }}</dt>
             <dd class="row"><code>{{ item.record_value }}</code><CopyButton :text="item.record_value" /></dd>
           </dl>
+          <p class="small muted">{{ t('verification.propagationHint') }}</p>
           <button
             type="button"
             class="btn"
@@ -80,7 +83,7 @@ async function verify(method: VerificationMethod): Promise<void> {
             :disabled="busy !== null"
             @click="verify(item.method)"
           >
-            {{ busy === item.method ? t('verification.checking') : item.method === 'dns' ? t('verification.verifyDns') : t('verification.verifyHttp') }}
+            {{ busy === item.method ? t('verification.checking') : t('verification.verifyDns') }}
           </button>
         </section>
       </div>
@@ -92,11 +95,12 @@ async function verify(method: VerificationMethod): Promise<void> {
 <style scoped>
 .methods {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: var(--space-3);
 }
 
 .method {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -109,5 +113,15 @@ async function verify(method: VerificationMethod): Promise<void> {
 
 .method .dl {
   width: 100%;
+}
+
+.method .row {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.method code {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 </style>

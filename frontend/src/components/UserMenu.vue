@@ -73,6 +73,7 @@ function logout(): void {
   right: 0;
   top: calc(100% + 4px);
   min-width: 200px;
+  max-width: calc(100vw - 24px);
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -84,7 +85,7 @@ function logout(): void {
 .email {
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--text-muted);
   border-bottom: 1px solid var(--border);
   overflow: hidden;
@@ -99,8 +100,8 @@ function logout(): void {
   width: 100%;
   align-items: center;
   gap: var(--space-2);
-  padding: 6px var(--space-3);
-  font-size: var(--fs-sm);
+  padding: 8px var(--space-3);
+  font-size: var(--fs-md);
   color: var(--text);
   cursor: pointer;
 }

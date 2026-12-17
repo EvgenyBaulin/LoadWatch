@@ -193,6 +193,40 @@ export function scenarioFromApi(s: ScenarioOut): ScenarioForm {
   }
 }
 
+/** Форма из готового сценария (тело создания): значения по умолчанию заполняются как в редакторе. */
+export function scenarioFromTemplate(s: ScenarioIn): ScenarioForm {
+  const slo = s.slo_max_error_rate ?? null
+  return {
+    name: s.name,
+    profile: profileFromApi(s.load_profile as unknown as Record<string, unknown>),
+    steps: s.flow.map(stepFromApi),
+    apdexTMs: s.apdex_t_ms ?? 500,
+    sloP95Ms: s.slo_p95_ms ?? null,
+    sloErrorPct: slo === null ? null : Math.round(slo * 10000) / 100,
+  }
+}
+
+const SECRET_REF = /\{\{\s*secret\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g
+
+/** Имена секретов, которые используют шаги (`{{secret.NAME}}`), по порядку появления. */
+export function secretNamesOf(steps: StepForm[]): string[] {
+  const names: string[] = []
+  const texts = steps.flatMap((step) => [
+    step.path,
+    step.bodyText,
+    step.assertContains,
+    ...step.headers.map((h) => h.value),
+    ...step.bodyForm.map((f) => f.value),
+  ])
+  for (const text of texts) {
+    for (const match of text.matchAll(SECRET_REF)) {
+      const name = match[1]
+      if (name && !names.includes(name)) names.push(name)
+    }
+  }
+  return names
+}
+
 export function profileToApi(p: ProfileForm): LoadProfile {
   switch (p.type) {
     case 'constant':

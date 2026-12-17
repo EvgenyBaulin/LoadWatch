@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { sitesApi } from '@/api/endpoints'
 import type { ScenarioOut, ScheduleOut } from '@/api/types'
 import ErrorMessage from '@/components/ErrorMessage.vue'
+import LabelWithHint from '@/components/LabelWithHint.vue'
 import Panel from '@/components/Panel.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { useErrorText } from '@/composables/useErrorText'
@@ -76,11 +77,13 @@ async function save(): Promise<void> {
     <ErrorMessage v-else-if="schedule.error.value" :error="schedule.error.value" retry @retry="schedule.reload()" />
     <p v-else-if="!scenarios.length" class="muted small">{{ t('schedule.noScenarios') }}</p>
     <form v-else class="stack" @submit.prevent="save">
-      <div class="form-grid">
-        <label class="field">
-          <span class="field-label">{{ t('schedule.cron') }}</span>
+      <div class="stack">
+        <div class="field">
+          <LabelWithHint for="schedule-cron" :label="t('schedule.cron')" :hint="t('help.fields.schedule')" />
           <input
+            id="schedule-cron"
             v-model="form.cron"
+            name="cron"
             class="input mono"
             required
             minlength="9"
@@ -90,16 +93,16 @@ async function save(): Promise<void> {
           />
           <span v-if="fields.cron" class="field-error">{{ fields.cron.text }}</span>
           <span id="cron-hint" class="field-hint">{{ t('schedule.cronHint') }}</span>
-        </label>
+        </div>
         <label class="field">
           <span class="field-label">{{ t('schedule.timezone') }}</span>
-          <select v-model="form.timezone" class="select">
+          <select v-model="form.timezone" name="timezone" class="select">
             <option v-for="zone in timeZones" :key="zone" :value="zone">{{ zone }}</option>
           </select>
         </label>
         <label class="field">
           <span class="field-label">{{ t('schedule.scenario') }}</span>
-          <select v-model="form.scenarioId" class="select" required>
+          <select v-model="form.scenarioId" name="scenario_id" class="select" required>
             <option v-for="s in scenarios" :key="s.id" :value="s.id">{{ s.name }}</option>
           </select>
         </label>
@@ -112,7 +115,7 @@ async function save(): Promise<void> {
       </div>
       <div class="row-between">
         <label class="checkbox">
-          <input v-model="form.enabled" type="checkbox" />
+          <input v-model="form.enabled" name="form_enabled" type="checkbox" />
           {{ t('schedule.enabled') }}
         </label>
         <button type="submit" class="btn btn-primary" :disabled="busy || !form.scenarioId">

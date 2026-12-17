@@ -36,6 +36,11 @@ const toasts = useToastStore()
 const runId = String(route.params.runId)
 
 const run = useResource(() => runsApi.get(runId))
+watch(
+  () => run.data.value?.site_id,
+  (id) => prefs.rememberSite(id),
+  { immediate: true },
+)
 const scenario = ref<ScenarioOut | null>(null)
 const busy = ref<'cancel' | 'csv' | 'pdf' | null>(null)
 
@@ -83,14 +88,14 @@ const stats = computed(() => {
   const s = summary.value
   const m = run.data.value?.metrics
   return [
-    { title: t('stat.requests'), value: fmt.num(s?.requests ?? m?.requests, 0) },
-    { title: t('stat.rps'), value: fmt.rps(s?.rps ?? m?.rps) },
-    { title: t('stat.errorRate'), value: fmt.percent(s?.error_rate ?? m?.error_rate) },
-    { title: t('stat.p50'), value: fmt.ms(s?.latency_ms.p50 ?? m?.latency_p50_ms) },
-    { title: t('stat.p95'), value: fmt.ms(s?.latency_ms.p95 ?? m?.latency_p95_ms) },
-    { title: t('stat.p99'), value: fmt.ms(s?.latency_ms.p99 ?? m?.latency_p99_ms) },
-    { title: t('stat.apdex'), value: s?.apdex === null || s?.apdex === undefined ? fmt.dash.value : fmt.num(s.apdex, 2) },
-    { title: t('stat.duration'), value: fmt.seconds(s?.duration_sec) },
+    { title: t('stat.requests'), help: '', value: fmt.num(s?.requests ?? m?.requests, 0) },
+    { title: t('stat.rps'), help: t('help.glossary.rps.text'), value: fmt.rps(s?.rps ?? m?.rps) },
+    { title: t('stat.errorRate'), help: t('help.glossary.errorRate.text'), value: fmt.percent(s?.error_rate ?? m?.error_rate) },
+    { title: t('stat.p50'), help: t('help.glossary.p50.text'), value: fmt.ms(s?.latency_ms.p50 ?? m?.latency_p50_ms) },
+    { title: t('stat.p95'), help: t('help.glossary.p95.text'), value: fmt.ms(s?.latency_ms.p95 ?? m?.latency_p95_ms) },
+    { title: t('stat.p99'), help: t('help.glossary.p99.text'), value: fmt.ms(s?.latency_ms.p99 ?? m?.latency_p99_ms) },
+    { title: t('stat.apdex'), help: t('help.glossary.apdex.text'), value: s?.apdex === null || s?.apdex === undefined ? fmt.dash.value : fmt.num(s.apdex, 2) },
+    { title: t('stat.duration'), help: '', value: fmt.seconds(s?.duration_sec) },
   ]
 })
 
@@ -232,7 +237,7 @@ const sloVerdict = computed(() => {
 
       <template v-if="summary">
         <div class="panel-grid">
-          <StatPanel v-for="stat in stats" :key="stat.title" class="span-3 compact-stat" :title="stat.title" :value="stat.value" />
+          <StatPanel v-for="stat in stats" :key="stat.title" class="span-3 compact-stat" :title="stat.title" :value="stat.value" :help="stat.help" />
         </div>
 
         <div class="panel-grid">
@@ -364,7 +369,7 @@ const sloVerdict = computed(() => {
             <span class="small">
               {{ t('stat.ceiling') }}:
               <strong>{{ stepLoad.ceiling_rps === null ? fmt.dash.value : stepLoad.ceiling_is_lower_bound ? t('stat.atLeast', { value: fmt.rps(stepLoad.ceiling_rps) }) : fmt.rps(stepLoad.ceiling_rps) }}</strong>
-              · {{ STOP_REASON_KEYS[stepLoad.reason] ? t(STOP_REASON_KEYS[stepLoad.reason] ?? '') : stepLoad.reason }}
+              — {{ STOP_REASON_KEYS[stepLoad.reason] ? t(STOP_REASON_KEYS[stepLoad.reason] ?? '') : stepLoad.reason }}
             </span>
           </template>
           <div class="table-wrap">

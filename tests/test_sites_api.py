@@ -149,7 +149,7 @@ def test_verification_info(client: TestClient, owner: dict[str, str]) -> None:
     assert info["status"] == "pending"
     assert len(info["token"]) == 32
     assert info["reverify_days"] == 7
-    assert [item["method"] for item in info["instructions"]] == ["dns", "http"]
+    assert [item["method"] for item in info["instructions"]] == ["dns"]
     assert info["instructions"][0]["record_value"] == info["token"]
 
 
@@ -159,15 +159,15 @@ def test_verify_success(
     site = add_site(client, owner)
     token = client.get(f"/api/v1/sites/{site['id']}/verification", headers=owner).json()["token"]
     response = client.post(
-        f"/api/v1/sites/{site['id']}/verify", json={"method": "http"}, headers=owner
+        f"/api/v1/sites/{site['id']}/verify", json={"method": "dns"}, headers=owner
     )
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["verification_status"] == "verified"
-    assert body["verification_method"] == "http"
+    assert body["verification_method"] == "dns"
     assert body["verified_at"] is not None
     assert body["last_verified_at"] == body["verified_at"]
-    assert fake_verifiers["http"].calls == [("example.com", token)]
+    assert fake_verifiers["dns"].calls == [("example.com", token)]
 
 
 def test_verify_failure_keeps_status(
@@ -206,18 +206,29 @@ def test_verify_unresolvable_site(
     site = add_site(client, owner, "https://gone.example")
     fake_dns.records["gone.example"] = []
     response = client.post(
-        f"/api/v1/sites/{site['id']}/verify", json={"method": "http"}, headers=owner
+        f"/api/v1/sites/{site['id']}/verify", json={"method": "dns"}, headers=owner
     )
     error = assert_error(response, 422, "verification_failed")
     assert error["details"]["reason"] == "error"  # type: ignore[index]
 
 
-def test_verify_unknown_method(client: TestClient, owner: dict[str, str]) -> None:
+@pytest.mark.parametrize("method", ["email", "http"])
+def test_verify_unknown_method(client: TestClient, owner: dict[str, str], method: str) -> None:
     site = add_site(client, owner)
     response = client.post(
-        f"/api/v1/sites/{site['id']}/verify", json={"method": "email"}, headers=owner
+        f"/api/v1/sites/{site['id']}/verify", json={"method": method}, headers=owner
     )
     assert_error(response, 422, "validation_error")
+
+
+def test_verify_method_defaults_to_dns(
+    client: TestClient, owner: dict[str, str], fake_verifiers: dict[str, FakeVerifier]
+) -> None:
+    site = add_site(client, owner)
+    response = client.post(f"/api/v1/sites/{site['id']}/verify", json={}, headers=owner)
+    assert response.status_code == 200, response.text
+    assert response.json()["verification_method"] == "dns"
+    assert len(fake_verifiers["dns"].calls) == 1
 
 
 def test_verify_rate_limited(make_client: Callable[..., TestClient]) -> None:
@@ -256,9 +267,9 @@ def test_failed_manual_verify_does_not_revoke(
     site = add_site(client, owner)
     url = f"/api/v1/sites/{site['id']}/verify"
     assert client.post(url, json={"method": "dns"}, headers=owner).status_code == 200
-    fake_verifiers["http"].outcome = VerificationOutcome.TOKEN_NOT_FOUND
+    fake_verifiers["dns"].outcome = VerificationOutcome.TOKEN_NOT_FOUND
     assert_error(
-        client.post(url, json={"method": "http"}, headers=owner), 422, "verification_failed"
+        client.post(url, json={"method": "dns"}, headers=owner), 422, "verification_failed"
     )
     current = client.get(f"/api/v1/sites/{site['id']}", headers=owner).json()
     assert (current["verification_status"], current["verification_method"]) == ("verified", "dns")

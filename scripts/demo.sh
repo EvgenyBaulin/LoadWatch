@@ -151,17 +151,11 @@ API_PID=$!
 wait_http "$API/health" "API"
 info "API отвечает: $API (лог: $OUT_DIR/api.log)"
 
-# Демо-сайт запускается функцией: после получения токена его перезапускаем с ним.
-start_demo() {
-  local verify_token="${1:-}"
-  env DEMO_HOST=127.0.0.1 DEMO_PORT="$DEMO_PORT" DEMO_CAPACITY_RPS="$CAPACITY" \
-    DEMO_VERIFY_TOKEN="$verify_token" "$PY" -m demo_target >>"$OUT_DIR/demo_target.log" 2>&1 &
-  DEMO_PID=$!
-  wait_http "$SITE_URL/health" "demo_target"
-}
-
 say "Запуск демо-сайта на порту $DEMO_PORT (потолок /limited: $CAPACITY RPS)"
-start_demo ""
+env DEMO_HOST=127.0.0.1 DEMO_PORT="$DEMO_PORT" DEMO_CAPACITY_RPS="$CAPACITY" \
+  "$PY" -m demo_target >>"$OUT_DIR/demo_target.log" 2>&1 &
+DEMO_PID=$!
+wait_http "$SITE_URL/health" "demo_target"
 info "Демо-сайт отвечает: $SITE_URL"
 
 say "Регистрация пользователя"
@@ -175,12 +169,11 @@ say "Добавление сайта $SITE_URL"
 SITE_ID="$(api POST /sites "{\"url\":\"$SITE_URL\",\"name\":\"Demo target\"}" | json_get id)"
 info "site_id=$SITE_ID"
 
-say "Подтверждение владения (HTTP-файл)"
-VERIFY_TOKEN="$(api GET "/sites/$SITE_ID/verification" | json_get token)"
-info "Токен: $VERIFY_TOKEN — перезапускаем демо-сайт с файлом /.well-known/loadwatch-<token>.txt"
-kill "$DEMO_PID" && wait "$DEMO_PID" 2>/dev/null || true
-start_demo "$VERIFY_TOKEN"
-STATUS="$(api POST "/sites/$SITE_ID/verify" '{"method":"http"}' | json_get verification_status)"
+say "Подтверждение владения"
+info "Настоящая проверка — TXT-запись в DNS; у 127.0.0.1 зоны нет, поэтому демо"
+info "подтверждает сайт локальной командой (работает только с ALLOW_PRIVATE_TARGETS=true)"
+"${LW_ENV[@]}" "$PY" -m loadwatch.verification.local "$SITE_ID" | sed 's/^/    /'
+STATUS="$(api GET "/sites/$SITE_ID" | json_get verification_status)"
 [[ "$STATUS" == "verified" ]] || fail "сайт не подтверждён: $STATUS"
 info "Статус: $STATUS"
 

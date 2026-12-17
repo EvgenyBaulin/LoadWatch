@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Git-хук: коммиты делает только владелец проекта.
-#   check-author.sh ident        -> автор и коммиттер совпадают с владельцем (этап pre-commit)
-#   check-author.sh msg <file>   -> в сообщении нет строк о соавторах и генераторах (этап commit-msg)
+#   check-author.sh ident   -> автор и коммиттер совпадают с владельцем (этап pre-commit)
 set -euo pipefail
 
 OWNER_NAME="evgenybaulin"
@@ -28,16 +27,7 @@ case "${1:-}" in
         check_ident AUTHOR
         check_ident COMMITTER
         ;;
-    msg)
-        msg_file="${2:?commit message file is required}"
-        if grep -Eiq "^co-authored-by:" "$msg_file"; then
-            fail "remove the 'Co-Authored-By' trailer from the commit message"
-        fi
-        if grep -Eiq "^[^[:alnum:]]*generated with " "$msg_file"; then
-            fail "remove the 'Generated with …' line from the commit message"
-        fi
-        ;;
     *)
-        fail "usage: check-author.sh ident | msg <file>"
+        fail "usage: check-author.sh ident"
         ;;
 esac

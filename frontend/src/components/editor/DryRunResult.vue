@@ -31,9 +31,9 @@ function timing(timings: Record<string, number>, key: string): number | undefine
     <div class="callout" :class="result.ok ? 'callout-success' : 'callout-error'" role="status">
       <Icon :name="result.ok ? 'check' : 'warning'" />
       <span>
-        {{ result.ok ? t('dryRun.ok') : t('dryRun.failed') }}
-        · {{ t('dryRun.total', { value: fmt.ms(result.duration_ms) }) }}
-        <template v-if="result.error"> · {{ codeText(result.error) }}</template>
+        {{ result.ok ? t('dryRun.ok') : t('dryRun.failed') }}.
+        {{ t('dryRun.total', { value: fmt.ms(result.duration_ms) }) }}
+        <template v-if="result.error">. {{ codeText(result.error) }}</template>
       </span>
     </div>
     <ol class="steps">
@@ -98,14 +98,13 @@ function timing(timings: Record<string, number>, key: string): number | undefine
 
 .step {
   border: 1px solid var(--border);
-  border-left: 3px solid var(--success);
   border-radius: var(--radius);
   padding: var(--space-2) var(--space-3);
   background: var(--surface-2);
 }
 
 .step.bad {
-  border-left-color: var(--error);
+  border-color: var(--error);
 }
 
 .step p {

@@ -7,11 +7,25 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
 
-from loadwatch.api.deps import CurrentUser, ScenarioServiceDep
+from loadwatch.api.deps import CurrentUser, ScenarioServiceDep, TemplateServiceDep
 from loadwatch.schemas.common import Page, PageParams
-from loadwatch.schemas.scenario import DryRunOut, ScenarioIn, ScenarioOut, SecretsUpdate
+from loadwatch.schemas.scenario import (
+    DryRunOut,
+    ScenarioIn,
+    ScenarioOut,
+    ScenarioTemplateOut,
+    SecretsUpdate,
+)
 
 router = APIRouter(tags=["scenarios"])
+
+
+@router.get("/scenario-templates")
+def list_scenario_templates(
+    user: CurrentUser, service: TemplateServiceDep
+) -> list[ScenarioTemplateOut]:
+    """Готовые сценарии для любого сайта, уже подогнанные под лимиты сервера."""
+    return service.list_templates()
 
 
 @router.post("/sites/{site_id}/scenarios", status_code=status.HTTP_201_CREATED)

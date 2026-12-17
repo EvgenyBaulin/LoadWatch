@@ -7,8 +7,7 @@
 * ``/limited`` — потолок пропускной способности: сверх ``DEMO_CAPACITY_RPS``
   запросов в секунду отвечает 503 и отвечает тем дольше, чем сильнее перегрузка;
 * ``/slow`` и ``/flaky`` — случайно медленные ответы и случайные ошибки 500;
-* ``/api/login`` → ``/dashboard`` — поток из нескольких шагов с токеном;
-* ``/.well-known/loadwatch-<token>.txt`` — файл подтверждения владения.
+* ``/api/login`` → ``/dashboard`` — поток из нескольких шагов с токеном.
 
 Всё состояние в памяти и ограничено по размеру: приложение живёт на том же
 слабом VPS, что и сам LoadWatch.
@@ -54,7 +53,6 @@ class DemoConfig:
     capacity_rps: int = 50
     username: str = "demo"
     password: str = "demo-password"  # noqa: S105 — учебная учётка демо-сайта
-    verify_token: str | None = None
     admin_token: str | None = None
 
     @classmethod
@@ -66,7 +64,6 @@ class DemoConfig:
             capacity_rps=max(1, _env_int(env, "DEMO_CAPACITY_RPS", 50)),
             username=env.get("DEMO_USERNAME") or "demo",
             password=env.get("DEMO_PASSWORD") or "demo-password",
-            verify_token=env.get("DEMO_VERIFY_TOKEN") or None,
             admin_token=env.get("DEMO_ADMIN_TOKEN") or None,
         )
 
@@ -244,14 +241,6 @@ def create_app(
             f"<!doctype html><html><body><h1>Welcome, {config.username}!</h1>"
             "<p>This page is only for signed-in users.</p></body></html>"
         )
-
-    @app.get("/.well-known/loadwatch-{token}.txt")
-    async def verification_file(token: str) -> PlainTextResponse:
-        """Файл подтверждения владения: только для токена из ``DEMO_VERIFY_TOKEN``."""
-        expected = config.verify_token
-        if not expected or not hmac.compare_digest(token.encode(), expected.encode()):
-            raise HTTPException(status_code=404, detail="not found")
-        return PlainTextResponse(expected)
 
     @app.post("/admin/latency")
     async def set_latency(

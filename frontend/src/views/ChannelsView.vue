@@ -108,7 +108,7 @@ async function save(): Promise<void> {
 }
 
 function eventsText(channel: ChannelOut): string {
-  return channel.events.map((event) => t(CHANNEL_EVENT_KEYS[event])).join(' · ') || t('channels.noEvents')
+  return channel.events.map((event) => t(CHANNEL_EVENT_KEYS[event])).join(', ') || t('channels.noEvents')
 }
 
 async function remove(channel: ChannelOut): Promise<void> {
@@ -195,7 +195,7 @@ async function saveSettings(): Promise<void> {
 </script>
 
 <template>
-  <div class="page page-narrow">
+  <div class="page page-form">
     <div v-if="signingSecret" class="callout callout-warning" role="alert">
       <div class="stack-sm grow">
         <strong>{{ t('channels.signingSecretTitle') }}</strong>
@@ -217,19 +217,20 @@ async function saveSettings(): Promise<void> {
         <div class="form-grid">
           <label class="field">
             <span class="field-label">{{ t('channels.type') }}</span>
-            <select v-model="form.type" class="select" :disabled="form.id !== null">
+            <select v-model="form.type" name="form_type" class="select" :disabled="form.id !== null">
               <option v-for="type in TYPES" :key="type" :value="type">{{ t(CHANNEL_TYPE_KEYS[type]) }}</option>
             </select>
           </label>
           <label class="field">
             <span class="field-label">{{ t('channels.name') }}</span>
-            <input v-model="form.name" class="input" maxlength="100" required :aria-invalid="Boolean(formFields.name)" />
+            <input v-model="form.name" name="form_name" class="input" maxlength="100" required :aria-invalid="Boolean(formFields.name)" />
             <span v-if="formFields.name" class="field-error">{{ formFields.name.text }}</span>
           </label>
           <label class="field">
             <span class="field-label">{{ t(field.label) }}</span>
             <input
               v-model="form.value"
+              name="form_value"
               class="input mono"
               :type="field.type"
               :placeholder="keepsSecret ? t('channels.keepSecret') : t(field.placeholder)"
@@ -252,13 +253,13 @@ async function saveSettings(): Promise<void> {
           <legend>{{ t('channels.eventsLegend') }}</legend>
           <div class="events">
             <label v-for="event in EVENTS" :key="event" class="checkbox">
-              <input v-model="form.events" type="checkbox" :value="event" />
+              <input v-model="form.events" name="events" type="checkbox" :value="event" />
               {{ t(CHANNEL_EVENT_KEYS[event]) }}
             </label>
           </div>
         </fieldset>
         <label class="checkbox">
-          <input v-model="form.enabled" type="checkbox" />
+          <input v-model="form.enabled" name="form_enabled" type="checkbox" />
           {{ t('channels.enabled') }}
         </label>
         <ErrorMessage v-if="formError" :error="formError" />
@@ -274,7 +275,9 @@ async function saveSettings(): Promise<void> {
       <div v-else-if="channels.error.value" class="pad">
         <ErrorMessage :error="channels.error.value" retry @retry="channels.reload()" />
       </div>
-      <EmptyState v-else-if="!channels.data.value?.length" :title="t('channels.emptyTitle')" :text="t('channels.emptyText')" compact />
+      <EmptyState v-else-if="!channels.data.value?.length" :title="t('channels.emptyTitle')" :text="t('channels.emptyText')" compact>
+        <button v-if="!formOpen" type="button" class="btn btn-primary" @click="openCreate">{{ t('channels.add') }}</button>
+      </EmptyState>
       <ul v-else class="channel-list">
         <li v-for="channel in channels.data.value" :key="channel.id" class="channel">
           <div class="channel-main">
@@ -323,7 +326,7 @@ async function saveSettings(): Promise<void> {
         <div class="form-grid">
           <label class="field">
             <span class="field-label">{{ t('settings.locale') }}</span>
-            <select v-model="settings.locale" class="select">
+            <select v-model="settings.locale" name="locale" class="select">
               <option value="ru">{{ t('language.ru') }}</option>
               <option value="en">{{ t('language.en') }}</option>
             </select>
@@ -331,7 +334,7 @@ async function saveSettings(): Promise<void> {
           </label>
           <label class="field">
             <span class="field-label">{{ t('settings.timezone') }}</span>
-            <select v-model="settings.timezone" class="select">
+            <select v-model="settings.timezone" name="timezone" class="select">
               <option v-for="zone in zones" :key="zone" :value="zone">{{ zone }}</option>
             </select>
             <span class="field-hint">{{ t('settings.timezoneHint') }}</span>
@@ -340,19 +343,19 @@ async function saveSettings(): Promise<void> {
         <fieldset class="stack-sm">
           <legend>{{ t('settings.digest') }}</legend>
           <label class="checkbox">
-            <input v-model="settings.digest_enabled" type="checkbox" />
+            <input v-model="settings.digest_enabled" name="digest_enabled" type="checkbox" />
             {{ t('settings.digestEnabled') }}
           </label>
           <div class="form-grid">
             <label class="field">
               <span class="field-label">{{ t('settings.digestWeekday') }}</span>
-              <select v-model.number="settings.digest_weekday" class="select" :disabled="!settings.digest_enabled">
+              <select v-model.number="settings.digest_weekday" name="digest_weekday" class="select" :disabled="!settings.digest_enabled">
                 <option v-for="(name, i) in weekdays" :key="i" :value="i">{{ name }}</option>
               </select>
             </label>
             <label class="field">
               <span class="field-label">{{ t('settings.digestHour') }}</span>
-              <select v-model.number="settings.digest_hour" class="select" :disabled="!settings.digest_enabled">
+              <select v-model.number="settings.digest_hour" name="digest_hour" class="select" :disabled="!settings.digest_enabled">
                 <option v-for="(label, h) in hours" :key="h" :value="h">{{ label }}</option>
               </select>
             </label>

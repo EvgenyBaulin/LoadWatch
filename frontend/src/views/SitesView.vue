@@ -22,6 +22,12 @@ const fmt = useFormat()
 const router = useRouter()
 const toasts = useToastStore()
 const { fieldErrors } = useErrorText()
+const urlInput = ref<HTMLInputElement | null>(null)
+
+// Действие пустого состояния: перевести фокус в поле адреса формы выше.
+function focusUrl(): void {
+  urlInput.value?.focus()
+}
 
 // Сводки грузятся отдельно для каждого сайта; ошибки сводки не ломают список.
 const summaries = shallowRef<Record<string, SiteSummaryOut | null>>({})
@@ -90,7 +96,9 @@ function summaryOf(site: SiteOut): SiteSummaryOut | null | undefined {
         <label class="field url">
           <span class="field-label">{{ t('sites.url') }}</span>
           <input
+            ref="urlInput"
             v-model="form.url"
+            name="url"
             class="input"
             type="url"
             required
@@ -102,14 +110,17 @@ function summaryOf(site: SiteOut): SiteSummaryOut | null | undefined {
         </label>
         <label class="field">
           <span class="field-label">{{ t('sites.name') }}</span>
-          <input v-model="form.name" class="input" type="text" maxlength="100" :placeholder="t('sites.namePlaceholder')" />
+          <input v-model="form.name" name="form_name" class="input" type="text" maxlength="100" :placeholder="t('sites.namePlaceholder')" />
         </label>
         <button type="submit" class="btn btn-primary" :disabled="creating || !form.url.trim()">
           {{ creating ? t('common.saving') : t('sites.add') }}
         </button>
       </form>
       <ErrorMessage v-if="createError" :error="createError" class="mt" />
-      <p class="field-hint mt">{{ t('sites.addHint') }}</p>
+      <p class="field-hint mt">
+        {{ t('sites.addHint') }}
+        <RouterLink to="/help">{{ t('sites.howItWorks') }}</RouterLink>
+      </p>
     </Panel>
 
     <Panel :title="t('sites.listTitle')" flush>
@@ -170,7 +181,10 @@ function summaryOf(site: SiteOut): SiteSummaryOut | null | undefined {
           </div>
         </template>
         <template #empty>
-          <EmptyState :title="t('sites.emptyTitle')" :text="t('sites.emptyText')" />
+          <EmptyState :title="t('sites.emptyTitle')" :text="t('sites.emptyText')">
+            <button type="button" class="btn btn-primary" @click="focusUrl">{{ t('sites.add') }}</button>
+            <RouterLink to="/help" class="btn">{{ t('sites.howItWorks') }}</RouterLink>
+          </EmptyState>
         </template>
       </DataTable>
     </Panel>

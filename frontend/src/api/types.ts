@@ -38,7 +38,7 @@ export interface Page<T> {
 }
 
 export type VerificationStatus = 'pending' | 'verified' | 'unverified'
-export type VerificationMethod = 'dns' | 'http'
+export type VerificationMethod = 'dns'
 
 export interface SiteOut {
   id: string
@@ -129,6 +129,13 @@ export interface ScenarioIn {
   apdex_t_ms?: number
   slo_p95_ms?: number | null
   slo_max_error_rate?: number | null
+}
+
+/** Готовый сценарий с сервера: `scenario` уже подогнан под лимиты. */
+export interface ScenarioTemplate {
+  id: string
+  needs_editing: boolean
+  scenario: ScenarioIn
 }
 
 export interface SecretOut {

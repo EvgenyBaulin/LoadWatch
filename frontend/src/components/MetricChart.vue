@@ -2,7 +2,7 @@
 // Универсальный график (линии и столбцы) поверх vue-chartjs.
 // Цвета берутся из токенов темы, подписи — от вызывающего (уже переведённые).
 
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Chart as ChartView } from 'vue-chartjs'
 import type { ChartData, ChartDataset, ChartOptions, TooltipItem } from 'chart.js'
 import { enUS, ru } from 'date-fns/locale'
@@ -78,6 +78,67 @@ const palette = useChartTheme()
 const { locale } = useI18n()
 const fmt = useFormat()
 
+// Ширина холста: по ней считается толщина столбцов на временной оси.
+const chartWidth = ref(0)
+const wrap = ref<HTMLElement | null>(null)
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  if (!wrap.value) return
+  chartWidth.value = wrap.value.clientWidth
+  observer = new ResizeObserver(([entry]) => {
+    const width = entry?.contentRect.width ?? 0
+    if (Math.abs(width - chartWidth.value) >= 1) chartWidth.value = width
+  })
+  observer.observe(wrap.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
+const PLOT_INSET_PX = 64 // подписи осей и отступы вокруг области графика
+const BAR_MIN_PX = 6
+const BAR_MAX_PX = 24
+const MAX_MARKED_POINTS = 12
+
+function pointXs(data: SeriesDef['data']): number[] {
+  const xs: number[] = []
+  for (const item of data) if (item !== null && typeof item === 'object') xs.push(item.x)
+  return xs
+}
+
+/**
+ * Толщина столбцов на временной оси в пикселях, не зависящая от диапазона: от 6 до 24 px.
+ * Если запусков много и столбцы при 6 px перекрылись бы, берётся расчётная ширина по типичному
+ * расстоянию между запусками. Редкие близкие запуски (два с разницей в секунды) просто
+ * накладываются, но остаются видимыми.
+ */
+function timeBarThickness(): number | 'flex' {
+  const xs = [...new Set(props.series.filter((s) => (s.type ?? props.kind) === 'bar').flatMap((s) => pointXs(s.data)))]
+  xs.sort((a, b) => a - b)
+  const plotPx = chartWidth.value - PLOT_INSET_PX
+  const spanMs = (props.xMax ?? xs[xs.length - 1] ?? 0) - (props.xMin ?? xs[0] ?? 0)
+  if (plotPx <= 0 || spanMs <= 0) return 'flex'
+  if (xs.length < 2) return BAR_MAX_PX
+  const gaps: number[] = []
+  for (let i = 1; i < xs.length; i += 1) gaps.push((((xs[i] as number) - (xs[i - 1] as number)) / spanMs) * plotPx)
+  const sorted = [...gaps].sort((a, b) => a - b)
+  if (xs.length <= MAX_MARKED_POINTS) {
+    return Math.min(BAR_MAX_PX, Math.max(BAR_MIN_PX, (sorted[0] as number) * 0.9))
+  }
+  const computed = (sorted[Math.floor(sorted.length / 2)] as number) * 0.72
+  return computed >= BAR_MIN_PX ? Math.min(BAR_MAX_PX, computed) : Math.max(1, computed)
+}
+
+/** Радиус маркеров линии: пока точек немного, они видны, иначе линия остаётся чистой. */
+function lineRadius(s: SeriesDef): number[] | number {
+  if (s.dashed) return s.pointRadius ?? 0
+  const inView = pointXs(s.data).filter(
+    (x) => (props.xMin === undefined || x >= props.xMin) && (props.xMax === undefined || x <= props.xMax),
+  ).length
+  const count = Array.isArray(s.data) && inView === 0 ? s.data.length : inView
+  const few = count <= MAX_MARKED_POINTS
+  if (Array.isArray(s.pointRadius)) return few ? s.pointRadius.map((r) => Math.max(r, 4)) : s.pointRadius
+  if (s.pointRadius !== undefined && !few) return s.pointRadius
+  return few ? Math.max(s.pointRadius ?? 0, 4) : 2
+}
+
 const hasY2 = computed(() => props.series.some((s) => s.axis === 'y2'))
 
 const chartData = computed<ChartData<'line' | 'bar'>>(() => ({
@@ -99,7 +160,7 @@ const chartData = computed<ChartData<'line' | 'bar'>>(() => ({
         ...base,
         borderWidth: 0,
         backgroundColor: s.pointColors ?? base.backgroundColor,
-        maxBarThickness: 28,
+        ...(props.xType === 'time' ? { barThickness: timeBarThickness() } : { maxBarThickness: 28 }),
       } as ChartDataset<'bar'>
     }
     return {
@@ -109,7 +170,7 @@ const chartData = computed<ChartData<'line' | 'bar'>>(() => ({
       fill: s.fill ?? false,
       tension: 0,
       spanGaps: true,
-      pointRadius: s.pointRadius ?? (s.dashed ? 0 : 2),
+      pointRadius: lineRadius(s),
       pointHoverRadius: 4,
       pointBackgroundColor: s.pointColors ?? s.color,
       pointBorderColor: s.pointColors ?? s.color,
@@ -124,7 +185,7 @@ function tickFormatter(format?: (value: number) => string) {
 
 const chartOptions = computed<ChartOptions<'line' | 'bar'>>(() => {
   const p = palette.value
-  const font = { family: p.fontFamily, size: 11 }
+  const font = { family: p.fontFamily, size: 12 }
   const dateLocale = locale.value === 'ru' ? ru : enUS
   const grid = { color: p.grid, drawTicks: false }
   const border = { color: p.grid }
@@ -231,14 +292,14 @@ const chartOptions = computed<ChartOptions<'line' | 'bar'>>(() => {
           },
         },
       },
-      lwMarks: { marks: props.marks, font: `10px ${p.fontFamily}` },
+      lwMarks: { marks: props.marks, font: `12px ${p.fontFamily}` },
     },
   } as ChartOptions<'line' | 'bar'>
 })
 </script>
 
 <template>
-  <div class="chart" :style="{ height: `${height}px` }">
+  <div ref="wrap" class="chart" :style="{ height: `${height}px` }">
     <ChartView
       :type="kind"
       :data="chartData as never"

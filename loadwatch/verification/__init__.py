@@ -1,7 +1,6 @@
-"""Проверка владения сайтом: DNS TXT и HTTP-файл."""
+"""Проверка владения сайтом: TXT-запись в DNS."""
 
 from loadwatch.config import Settings
-from loadwatch.security.ssrf import SafeHttpClient
 from loadwatch.verification.base import (
     OwnershipVerifier,
     VerificationInstructions,
@@ -10,18 +9,16 @@ from loadwatch.verification.base import (
     VerifierRegistry,
 )
 from loadwatch.verification.dns_txt import DnsTxtVerifier
-from loadwatch.verification.http_file import HttpFileVerifier
 
 
 def default_registry(settings: Settings) -> VerifierRegistry:
-    """Боевой набор верификаторов с настройками SSRF из конфига."""
-    client = SafeHttpClient(allow_private=settings.allow_private_targets)
-    return VerifierRegistry([DnsTxtVerifier(), HttpFileVerifier(client)])
+    """Боевой набор верификаторов; настройки — для способов, которым они понадобятся."""
+    del settings  # единственный способ (DNS TXT) настроек не требует
+    return VerifierRegistry([DnsTxtVerifier()])
 
 
 __all__ = [
     "DnsTxtVerifier",
-    "HttpFileVerifier",
     "OwnershipVerifier",
     "VerificationInstructions",
     "VerificationOutcome",

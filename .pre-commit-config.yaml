@@ -1,10 +1,10 @@
-default_install_hook_types: [pre-commit, commit-msg]
+default_install_hook_types: [pre-commit]
 default_stages: [pre-commit]
 # Чужие файлы (шрифты и их лицензия) хранятся байт в байт как в оригинале.
 exclude: ^loadwatch/assets/fonts/
 
 repos:
-  # Автор и коммиттер — владелец проекта; соавторы в сообщениях не указываются.
+  # Автор и коммиттер — владелец проекта.
   - repo: local
     hooks:
       - id: check-author
@@ -13,11 +13,6 @@ repos:
         language: system
         always_run: true
         pass_filenames: false
-      - id: check-commit-trailers
-        name: no co-author trailers in message
-        entry: scripts/check-author.sh msg
-        language: system
-        stages: [commit-msg]
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0

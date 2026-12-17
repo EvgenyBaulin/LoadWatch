@@ -33,6 +33,8 @@ flowchart LR
 
 API не хранит состояния между запросами (кроме счётчиков rate limit в памяти), поэтому его можно запускать в несколько воркеров. Runner можно заменить пулом воркеров с очередью: захват запуска уже атомарный (`SELECT … FOR UPDATE SKIP LOCKED` + advisory lock).
 
+Владение подтверждается TXT-записью в DNS. Для локальной разработки есть команда `python -m loadwatch.verification.local`: она работает только при `ALLOW_PRIVATE_TARGETS=true` и только для сайта с локальным (непубличным) адресом; перепроверка продлевает такое подтверждение без сети, а при выключенной настройке снимает его.
+
 ## Слои кода
 
 ```mermaid
@@ -88,7 +90,6 @@ classDiagram
         +verify(target, token)
     }
     OwnershipVerifier <|-- DnsTxtVerifier
-    OwnershipVerifier <|-- HttpFileVerifier
 
     class Notifier {
         <<abstract>>

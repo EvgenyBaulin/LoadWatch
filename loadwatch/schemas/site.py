@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-VerificationMethodName = Literal["dns", "http"]
+VerificationMethodName = Literal["dns"]
 
 
 class SiteCreate(BaseModel):
@@ -34,15 +34,15 @@ class SiteOut(BaseModel):
 
 
 class VerificationInstructionOut(BaseModel):
-    """Что разместить для одного способа проверки."""
+    """Что разместить для проверки владения."""
 
     method: VerificationMethodName
-    record_name: str = Field(description="DNS-имя для TXT-записи или путь файла")
-    record_value: str = Field(description="Значение TXT-записи или содержимое файла")
+    record_name: str = Field(description="DNS-имя для TXT-записи")
+    record_value: str = Field(description="Значение TXT-записи")
 
 
 class VerificationInfoOut(BaseModel):
-    """Состояние проверки и инструкции по обоим способам."""
+    """Состояние проверки и инструкция: какую TXT-запись добавить."""
 
     status: Literal["pending", "verified", "unverified"]
     method: VerificationMethodName | None
@@ -53,6 +53,6 @@ class VerificationInfoOut(BaseModel):
 
 
 class VerifyRequest(BaseModel):
-    """Каким способом проверить владение."""
+    """Каким способом проверить владение (способ один — TXT-запись в DNS)."""
 
-    method: VerificationMethodName
+    method: VerificationMethodName = "dns"

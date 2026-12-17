@@ -106,6 +106,7 @@ function cell(row: T, key: string): unknown {
   display: inline-flex;
   gap: 4px;
   align-items: center;
+  font-weight: inherit;
 }
 
 .sort-btn:focus-visible {
@@ -113,7 +114,7 @@ function cell(row: T, key: string): unknown {
 }
 
 .sort-mark {
-  font-size: 9px;
+  font-size: var(--fs-sm);
   opacity: 0.8;
 }
 </style>

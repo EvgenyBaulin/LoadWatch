@@ -20,7 +20,7 @@ PostgreSQL (локально), секреты — /etc/loadwatch/env (640 root:l
 | `/opt/loadwatch` | Код (владелец `deploy`, сервисы только читают) |
 | `/opt/uv-python` | Python 3.12 от uv (в Ubuntu 26.04 системный Python — 3.14) |
 | `/etc/loadwatch/env` | Настройки и секреты, создаются на сервере и никуда не копируются |
-| `/etc/loadwatch/demo.env` | Необязательно: настройки демо-сайта |
+| `/etc/loadwatch/demo.env` | Необязательно: настройки демо-сайта (потолок RPS, задержка) |
 | `/var/log/loadwatch` | Логи runner при запуске из cron (с таймерами — в journald) |
 
 ## 1. Подготовка сервера
@@ -97,20 +97,15 @@ ssh root@<IP> 'grep REGISTRATION_INVITE_CODE /etc/loadwatch/env'
 
 ## 4. Демо-сайт
 
-`demo_target` работает на `127.0.0.1:8081`, а снаружи доступен через Nginx по HTTPS на поддомене. LoadWatch тестирует его как обычный внешний сайт, поэтому защиту от SSRF ослаблять не нужно.
+`demo_target` работает на `127.0.0.1:8081`, а снаружи доступен через Nginx по HTTPS на поддомене. LoadWatch тестирует его как обычный внешний сайт, поэтому защиту от SSRF ослаблять не нужно. Локальная команда подтверждения (`python -m loadwatch.verification.local`) на сервере не работает: она требует `ALLOW_PRIVATE_TARGETS=true` и сайт с локальным адресом, поэтому демо-сайт подтверждается TXT-записью.
 
 Чтобы подтвердить владение демо-сайтом:
 
-1. В LoadWatch добавьте сайт `https://demo.<домен>` и на вкладке «Подтверждение» скопируйте токен.
-2. На сервере:
-   ```sh
-   echo 'DEMO_VERIFY_TOKEN=<токен>' > /etc/loadwatch/demo.env
-   chown root:loadwatch /etc/loadwatch/demo.env && chmod 640 /etc/loadwatch/demo.env
-   systemctl restart demo-target
-   ```
-3. Нажмите «Проверить» способом «Файл на сайте».
+1. В LoadWatch добавьте сайт `https://demo.<домен>` и на вкладке «Подтверждение» скопируйте имя и значение TXT-записи.
+2. У DNS-провайдера добавьте для поддомена `demo.<домен>` TXT-запись `loadwatch-verify=<токен>`.
+3. Когда запись станет видна (обычно несколько минут), нажмите «Проверить DNS-запись»; при неудаче повторите позже.
 
-Там же можно задать `DEMO_CAPACITY_RPS` (потолок `/limited`, по умолчанию 50), `DEMO_LATENCY_MS` (базовая задержка) и `DEMO_ADMIN_TOKEN` (управление задержкой через `/admin/latency` — удобно показывать регрессию). Логин демо: `demo` / `demo-password` (`POST /api/login` → `data.token`).
+В `/etc/loadwatch/demo.env` можно задать `DEMO_CAPACITY_RPS` (потолок `/limited`, по умолчанию 50), `DEMO_LATENCY_MS` (базовая задержка) и `DEMO_ADMIN_TOKEN` (управление задержкой через `/admin/latency` — удобно показывать регрессию). Логин демо: `demo` / `demo-password` (`POST /api/login` → `data.token`).
 
 ## 5. Профили ресурсов
 

@@ -38,25 +38,25 @@ function select(locale: Locale): void {
 <style scoped>
 .lang {
   display: inline-flex;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius);
   overflow: hidden;
-  height: 26px;
+  height: var(--control-height);
 }
 
 .lang-btn {
   all: unset;
   cursor: pointer;
   padding: 0 8px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: 500;
   color: var(--text-muted);
   display: inline-flex;
   align-items: center;
 }
 
 .lang-btn + .lang-btn {
-  border-left: 1px solid var(--border-strong);
+  border-left: 1px solid var(--control-border);
 }
 
 .lang-btn.active {

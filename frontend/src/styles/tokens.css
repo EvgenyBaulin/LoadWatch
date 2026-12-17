@@ -1,19 +1,19 @@
 /*
  * Дизайн-токены LoadWatch. Компоненты используют только эти переменные,
  * тема переключается атрибутом data-theme на <html> (см. index.html и stores/preferences.ts).
- * Контраст текста и статусных цветов проверен по WCAG AA (≥ 4.5:1 на --surface).
+ * Контраст текста и статусных цветов проверен по WCAG AA (≥ 4.5:1), границ полей — не ниже 3:1.
  */
 
 :root {
-  /* Типографика: плотная, мелкая, цифры моноширинные по ширине. */
-  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
-  --fs-xs: 11px;
+  /* Типографика: IBM Plex (подключается в main.ts), шкала 12 / 13 / 14 / 16 / 20 / 28. */
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
   --fs-sm: 12px;
   --fs-md: 13px;
-  --fs-lg: 15px;
-  --fs-xl: 18px;
-  --fs-stat: 26px;
+  --fs-base: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-stat: 28px;
   --lh: 1.45;
 
   /* Сетка и отступы. */
@@ -23,27 +23,30 @@
   --space-4: 16px;
   --space-5: 24px;
   --radius: 4px;
+  --radius-panel: 6px;
   --radius-sm: 2px;
-  --nav-width: 56px;
+  --nav-width: 80px;
   --nav-width-expanded: 200px;
   --topbar-height: 48px;
-  --control-height: 30px;
+  --bottom-nav-height: 56px;
+  --control-height: 32px;
 }
 
 /* Тёмная тема — основная. */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #111217;
-  --bg-elevated: #0b0c0f;
-  --surface: #181b1f;
-  --surface-2: #202328;
-  --surface-hover: #262a30;
-  --border: #2e3239;
-  --border-strong: #464c55;
-  --text: #dcdee2;
-  --text-muted: #a2a7b0;
-  --text-faint: #8a909a;
+  --bg: #121413;
+  --bg-elevated: #0d0f0e;
+  --surface: #191c1b;
+  --surface-2: #212524;
+  --surface-hover: #282d2b;
+  --border: #2f3533;
+  --border-strong: #4a524f;
+  --text: #e3e7e5;
+  --text-muted: #a6adaa;
+  --text-faint: #909995;
   --text-on-accent: #1a1006;
+  --control-border: #737d79;
 
   --accent: #ff9830;
   --accent-hover: #ffad5c;
@@ -55,7 +58,7 @@
   --success-soft: rgba(115, 191, 105, 0.15);
   --warning: #f5c84a;
   --warning-soft: rgba(245, 200, 74, 0.14);
-  --error: #ff5c6e;
+  --error: #ff6b7a;
   --error-soft: rgba(255, 92, 110, 0.15);
   --info: #6ea6ff;
   --info-soft: rgba(110, 166, 255, 0.15);
@@ -74,20 +77,20 @@
   --series-5: #f5c84a;
   --series-6: #4fd1c5;
   --series-7: #ff7eb6;
-  --series-8: #b0b6bf;
+  --series-8: #b3bab7;
 
   /* Графики. */
   --chart-grid: rgba(255, 255, 255, 0.07);
-  --chart-axis: #a2a7b0;
-  --chart-tooltip-bg: #0b0c0f;
-  --chart-tooltip-text: #dcdee2;
+  --chart-axis: #a6adaa;
+  --chart-tooltip-bg: #0d0f0e;
+  --chart-tooltip-text: #e3e7e5;
   --chart-annotation-deploy: #6ea6ff;
-  --chart-annotation-comment: #a2a7b0;
+  --chart-annotation-comment: #a6adaa;
   --chart-annotation-regression: #ff5c6e;
   --chart-slo: #f5c84a;
 
-  --skeleton-from: #1f2227;
-  --skeleton-to: #2a2e35;
+  --skeleton-from: #212524;
+  --skeleton-to: #2d3331;
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
   --backdrop: rgba(0, 0, 0, 0.55);
 }
@@ -95,25 +98,26 @@
 /* Светлая тема — равноценная: те же роли, тёмные оттенки акцента и статусов для контраста. */
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg: #f3f4f6;
+  --bg: #f1f3f2;
   --bg-elevated: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f6f7f9;
-  --surface-hover: #eceef2;
-  --border: #d8dbe0;
-  --border-strong: #b5bac3;
-  --text: #1c2027;
-  --text-muted: #535a66;
-  --text-faint: #646b77;
+  --surface-2: #f5f7f6;
+  --surface-hover: #e9edeb;
+  --border: #d5dad8;
+  --border-strong: #b1b9b6;
+  --text: #1a1f1d;
+  --text-muted: #4f5855;
+  --text-faint: #5f6966;
   --text-on-accent: #ffffff;
+  --control-border: #7d8784;
 
   --accent: #c24e00;
   --accent-hover: #a34100;
-  --accent-text: #b04700;
+  --accent-text: #a34100;
   --accent-soft: rgba(194, 78, 0, 0.1);
   --focus-ring: #c24e00;
 
-  --success: #1b7a38;
+  --success: #166a30;
   --success-soft: rgba(27, 122, 56, 0.1);
   --warning: #8a5d00;
   --warning-soft: rgba(184, 128, 0, 0.13);
@@ -134,19 +138,19 @@
   --series-5: #a07000;
   --series-6: #0f8278;
   --series-7: #c2306f;
-  --series-8: #5c636e;
+  --series-8: #5a6361;
 
   --chart-grid: rgba(0, 0, 0, 0.08);
-  --chart-axis: #535a66;
-  --chart-tooltip-bg: #1c2027;
-  --chart-tooltip-text: #f3f4f6;
+  --chart-axis: #4f5855;
+  --chart-tooltip-bg: #1a1f1d;
+  --chart-tooltip-text: #f1f3f2;
   --chart-annotation-deploy: #1d5fc2;
-  --chart-annotation-comment: #646b77;
+  --chart-annotation-comment: #5f6966;
   --chart-annotation-regression: #c01b30;
   --chart-slo: #a07000;
 
-  --skeleton-from: #eceef1;
-  --skeleton-to: #dfe2e7;
-  --shadow: 0 4px 16px rgba(20, 24, 31, 0.14);
-  --backdrop: rgba(20, 24, 31, 0.35);
+  --skeleton-from: #e9edeb;
+  --skeleton-to: #dde2e0;
+  --shadow: 0 4px 16px rgba(20, 28, 25, 0.14);
+  --backdrop: rgba(20, 28, 25, 0.35);
 }

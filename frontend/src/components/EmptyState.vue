@@ -25,7 +25,7 @@ withDefaults(defineProps<{ title: string; text?: string; compact?: boolean }>(),
   justify-content: center;
   text-align: center;
   gap: var(--space-1);
-  padding: var(--space-5) var(--space-3);
+  padding: var(--space-5) var(--space-4);
   color: var(--text-muted);
   min-height: 140px;
 }
@@ -43,13 +43,15 @@ withDefaults(defineProps<{ title: string; text?: string; compact?: boolean }>(),
 
 .empty-text {
   margin: 0;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   max-width: 460px;
 }
 
 .empty-actions {
   margin-top: var(--space-2);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-2);
 }
 </style>

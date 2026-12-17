@@ -1,28 +1,36 @@
 <script setup lang="ts">
 // Редактор сценария: профиль нагрузки, конструктор потока, SLO/Apdex, секреты, dry-run.
 
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { scenariosApi } from '@/api/endpoints'
-import type { DryRunOut, LoadProfileType, ScenarioOut } from '@/api/types'
+import type { DryRunOut, LoadProfileType, ScenarioOut, ScenarioTemplate } from '@/api/types'
 import DryRunResult from '@/components/editor/DryRunResult.vue'
 import StepEditor from '@/components/editor/StepEditor.vue'
+import TemplatePicker from '@/components/editor/TemplatePicker.vue'
 import ErrorMessage from '@/components/ErrorMessage.vue'
+import HelpHint from '@/components/HelpHint.vue'
 import Icon from '@/components/Icon.vue'
+import LabelWithHint from '@/components/LabelWithHint.vue'
 import Panel from '@/components/Panel.vue'
 import Skeleton from '@/components/Skeleton.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
+import { useLoadText } from '@/composables/useLoadText'
 import { PROFILE_FIELD_KEYS, PROFILE_TYPE_KEYS } from '@/i18n/labels'
+import { usePreferencesStore } from '@/stores/preferences'
 import { useToastStore } from '@/stores/toasts'
+import { summarizeLoad } from '@/utils/loadSummary'
 import {
   emptyScenario,
   jsonError,
   MAX_STEPS,
   newStep,
   scenarioFromApi,
+  scenarioFromTemplate,
   scenarioToApi,
+  secretNamesOf,
   type ScenarioForm,
 } from '@/utils/scenarioForm'
 
@@ -41,13 +49,16 @@ const TEMPLATE_SECRET = '{{ secret.API_KEY }}'
 
 const route = useRoute()
 const router = useRouter()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const fmt = useFormat()
+const loadText = useLoadText()
 const toasts = useToastStore()
 const { errorText, fieldErrors } = useErrorText()
 
 const scenarioId = ref<string | null>(typeof route.params.scenarioId === 'string' ? route.params.scenarioId : null)
 const siteId = ref<string | null>(typeof route.params.siteId === 'string' ? route.params.siteId : null)
+const prefs = usePreferencesStore()
+watch(siteId, (id) => prefs.rememberSite(id), { immediate: true })
 
 const form = reactive<ScenarioForm>(emptyScenario())
 const saved = ref<ScenarioOut | null>(null)
@@ -63,6 +74,24 @@ const dryRunError = ref<unknown>(null)
 const localError = ref<string | null>(null)
 
 const errors = computed(() => fieldErrors(saveError.value))
+
+const formEl = ref<HTMLElement | null>(null)
+const nameInput = ref<HTMLInputElement | null>(null)
+const chosenTemplate = ref<ScenarioTemplate | null>(null)
+// Что выбрано в блоке готовых сценариев: id заготовки, 'blank' или ничего.
+const chosenKey = ref<string | null>(null)
+// Состояние формы сразу после последнего выбора заготовки: по нему видно, правил ли пользователь форму.
+const templateBaseline = ref('')
+
+// Словами: сколько запросов уйдёт на сайт; пересчитывается при каждой правке формы.
+const loadSummary = computed(() => summarizeLoad(form.profile, form.steps.length))
+const summaryText = computed(() => (loadSummary.value ? loadText.sentences(loadSummary.value).join(' ') : ''))
+
+const templateNote = computed(() => {
+  const tpl = chosenTemplate.value
+  if (scenarioId.value || !tpl?.needs_editing) return ''
+  return te(`templates.${tpl.id}.editNote`) ? t(`templates.${tpl.id}.editNote`) : t('templates.editNoteGeneric')
+})
 
 function serialize(): string {
   return JSON.stringify({ form, secrets: secrets.value.filter((s) => s.value || s.remove || !s.stored) })
@@ -81,6 +110,7 @@ function applyScenario(s: ScenarioOut): void {
 onMounted(async () => {
   if (!scenarioId.value) {
     snapshot.value = serialize()
+    templateBaseline.value = snapshot.value
     return
   }
   try {
@@ -99,6 +129,33 @@ function beforeUnload(event: BeforeUnloadEvent): void {
 onMounted(() => window.addEventListener('beforeunload', beforeUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 onBeforeRouteLeave(() => (dirty.value && !saving.value ? window.confirm(t('editor.leaveConfirm')) : true))
+
+// ---- готовые сценарии ----
+
+// Форма заполняется готовым сценарием через ту же модель, что и редактор; сохраняет пользователь.
+async function applyTemplate(template: ScenarioTemplate | null): Promise<void> {
+  // Введённое после прошлого выбора (в том числе значения секретов) не затираем без согласия.
+  if (serialize() !== templateBaseline.value && !window.confirm(t('editor.replaceConfirm'))) return
+  chosenKey.value = template ? template.id : 'blank'
+  const next = template ? scenarioFromTemplate(template.scenario) : emptyScenario()
+  if (template) next.name = te(`templates.${template.id}.name`) ? t(`templates.${template.id}.name`) : template.id
+  Object.assign(form, next)
+  secrets.value = (template ? secretNamesOf(next.steps) : []).map((name) => ({
+    name,
+    value: '',
+    stored: false,
+    remove: false,
+  }))
+  chosenTemplate.value = template
+  templateBaseline.value = serialize()
+  dryRun.value = null
+  saveError.value = null
+  localError.value = null
+  await nextTick()
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  formEl.value?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+  nameInput.value?.focus({ preventScroll: true })
+}
 
 // ---- поток ----
 
@@ -243,15 +300,18 @@ function profileErr(field: string): string | undefined {
 </script>
 
 <template>
-  <div class="page page-narrow">
+  <div class="page page-form">
+    <TemplatePicker v-if="!scenarioId" :selected="chosenKey" @select="applyTemplate" />
     <ErrorMessage v-if="loadError" :error="loadError" />
     <Skeleton v-else-if="loading" :lines="6" :height="24" />
-    <form v-else class="stack" novalidate @submit.prevent="save">
+    <form v-else ref="formEl" class="stack form-top" novalidate @submit.prevent="save">
       <header class="editor-head">
         <label class="field name-field">
           <span class="field-label">{{ t('editor.name') }}</span>
           <input
+            ref="nameInput"
             v-model="form.name"
+            name="form_name"
             class="input name-input"
             maxlength="100"
             required
@@ -272,12 +332,23 @@ function profileErr(field: string): string | undefined {
         </div>
       </header>
 
+      <p v-if="templateNote" class="callout callout-warning small" role="status">{{ templateNote }}</p>
       <p v-if="localError" class="callout callout-error small" role="alert">{{ localError }}</p>
       <ErrorMessage v-if="saveError" :error="saveError" />
 
       <Panel :title="t('editor.profile.title')">
         <div class="stack">
-          <div class="row" role="radiogroup" :aria-label="t('editor.profile.fields.type')">
+          <div class="row">
+            <span id="profile-type-label" class="field-label">{{ t('editor.profile.fields.type') }}</span>
+            <HelpHint :term="t('editor.profile.fields.type')">
+              <p v-for="type in PROFILE_TYPES" :key="type">
+                <strong>{{ t(PROFILE_TYPE_KEYS[type]) }}.</strong>
+                {{ t(`help.shapes.${type}.text`) }}
+                <span class="help-muted">{{ t('help.page.shapes.when') }} {{ t(`help.shapes.${type}.when`) }}</span>
+              </p>
+            </HelpHint>
+          </div>
+          <div class="row" role="radiogroup" aria-labelledby="profile-type-label">
             <label v-for="type in PROFILE_TYPES" :key="type" class="checkbox profile-type">
               <input v-model="form.profile.type" type="radio" name="profile-type" :value="type" />
               {{ t(PROFILE_TYPE_KEYS[type]) }}
@@ -293,70 +364,76 @@ function profileErr(field: string): string | undefined {
             }}
           </p>
           <div v-if="form.profile.type === 'constant'" class="form-grid">
-            <label class="field">
-              <span class="field-label">{{ t('editor.profile.fields.rate') }}</span>
-              <input v-model.number="form.profile.rate" class="input num" type="number" min="0.1" step="0.1" :aria-invalid="Boolean(profileErr('rate'))" />
+            <div class="field">
+              <LabelWithHint for="pf-rate" :label="t('editor.profile.fields.rate')" :hint="t('help.fields.rate')" />
+              <input id="pf-rate" v-model.number="form.profile.rate" name="rate" class="input num" type="number" min="0.1" step="0.1" :aria-invalid="Boolean(profileErr('rate'))" />
               <span v-if="profileErr('rate')" class="field-error">{{ profileErr('rate') }}</span>
-            </label>
-            <label class="field">
-              <span class="field-label">{{ t('editor.profile.fields.duration_sec') }}</span>
-              <input v-model.number="form.profile.duration_sec" class="input num" type="number" min="1" step="1" :aria-invalid="Boolean(profileErr('duration_sec'))" />
+            </div>
+            <div class="field">
+              <LabelWithHint for="pf-duration" :label="t('editor.profile.fields.duration_sec')" :hint="t('help.fields.duration_sec')" />
+              <input id="pf-duration" v-model.number="form.profile.duration_sec" name="duration_sec" class="input num" type="number" min="1" step="1" :aria-invalid="Boolean(profileErr('duration_sec'))" />
               <span v-if="profileErr('duration_sec')" class="field-error">{{ profileErr('duration_sec') }}</span>
-            </label>
+            </div>
           </div>
           <div v-else-if="form.profile.type === 'ramp_up'" class="form-grid">
-            <label class="field">
-              <span class="field-label">{{ t('editor.profile.fields.start_rate') }}</span>
-              <input v-model.number="form.profile.start_rate" class="input num" type="number" min="0" step="0.1" :aria-invalid="Boolean(profileErr('start_rate'))" />
+            <div class="field">
+              <LabelWithHint for="pf-start" :label="t('editor.profile.fields.start_rate')" :hint="t('help.fields.start_rate')" />
+              <input id="pf-start" v-model.number="form.profile.start_rate" name="start_rate" class="input num" type="number" min="0" step="0.1" :aria-invalid="Boolean(profileErr('start_rate'))" />
               <span v-if="profileErr('start_rate')" class="field-error">{{ profileErr('start_rate') }}</span>
-            </label>
-            <label class="field">
-              <span class="field-label">{{ t('editor.profile.fields.end_rate') }}</span>
-              <input v-model.number="form.profile.end_rate" class="input num" type="number" min="0.1" step="0.1" :aria-invalid="Boolean(profileErr('end_rate'))" />
+            </div>
+            <div class="field">
+              <LabelWithHint for="pf-end" :label="t('editor.profile.fields.end_rate')" :hint="t('help.fields.end_rate')" />
+              <input id="pf-end" v-model.number="form.profile.end_rate" name="end_rate" class="input num" type="number" min="0.1" step="0.1" :aria-invalid="Boolean(profileErr('end_rate'))" />
               <span v-if="profileErr('end_rate')" class="field-error">{{ profileErr('end_rate') }}</span>
-            </label>
-            <label class="field">
-              <span class="field-label">{{ t('editor.profile.fields.ramp_sec') }}</span>
-              <input v-model.number="form.profile.ramp_sec" class="input num" type="number" min="1" step="1" :aria-invalid="Boolean(profileErr('ramp_sec'))" />
+            </div>
+            <div class="field">
+              <LabelWithHint for="pf-ramp" :label="t('editor.profile.fields.ramp_sec')" :hint="t('help.fields.ramp_sec')" />
+              <input id="pf-ramp" v-model.number="form.profile.ramp_sec" name="ramp_sec" class="input num" type="number" min="1" step="1" :aria-invalid="Boolean(profileErr('ramp_sec'))" />
               <span v-if="profileErr('ramp_sec')" class="field-error">{{ profileErr('ramp_sec') }}</span>
-            </label>
-            <label class="field">
-              <span class="field-label">{{ t('editor.profile.fields.hold_sec') }}</span>
-              <input v-model.number="form.profile.hold_sec" class="input num" type="number" min="0" step="1" :aria-invalid="Boolean(profileErr('hold_sec'))" />
+            </div>
+            <div class="field">
+              <LabelWithHint for="pf-hold" :label="t('editor.profile.fields.hold_sec')" :hint="t('help.fields.hold_sec')" />
+              <input id="pf-hold" v-model.number="form.profile.hold_sec" name="hold_sec" class="input num" type="number" min="0" step="1" :aria-invalid="Boolean(profileErr('hold_sec'))" />
               <span v-if="profileErr('hold_sec')" class="field-error">{{ profileErr('hold_sec') }}</span>
-            </label>
+            </div>
           </div>
           <div v-else class="form-grid">
-            <label class="field">
-              <span class="field-label">{{ t('editor.profile.fields.start_rate') }}</span>
-              <input v-model.number="form.profile.step_start_rate" class="input num" type="number" min="0.1" step="0.1" :aria-invalid="Boolean(profileErr('start_rate'))" />
+            <div class="field">
+              <LabelWithHint for="pf-step-start" :label="t('editor.profile.fields.start_rate')" :hint="t('help.fields.step_start_rate')" />
+              <input id="pf-step-start" v-model.number="form.profile.step_start_rate" name="step_start_rate" class="input num" type="number" min="0.1" step="0.1" :aria-invalid="Boolean(profileErr('start_rate'))" />
               <span v-if="profileErr('start_rate')" class="field-error">{{ profileErr('start_rate') }}</span>
-            </label>
-            <label class="field">
-              <span class="field-label">{{ t('editor.profile.fields.step_rate') }}</span>
-              <input v-model.number="form.profile.step_rate" class="input num" type="number" min="0.1" step="0.1" :aria-invalid="Boolean(profileErr('step_rate'))" />
+            </div>
+            <div class="field">
+              <LabelWithHint for="pf-step-rate" :label="t('editor.profile.fields.step_rate')" :hint="t('help.fields.step_rate')" />
+              <input id="pf-step-rate" v-model.number="form.profile.step_rate" name="step_rate" class="input num" type="number" min="0.1" step="0.1" :aria-invalid="Boolean(profileErr('step_rate'))" />
               <span v-if="profileErr('step_rate')" class="field-error">{{ profileErr('step_rate') }}</span>
-            </label>
-            <label class="field">
-              <span class="field-label">{{ t('editor.profile.fields.step_duration_sec') }}</span>
-              <input v-model.number="form.profile.step_duration_sec" class="input num" type="number" min="5" max="3600" step="1" :aria-invalid="Boolean(profileErr('step_duration_sec'))" />
+            </div>
+            <div class="field">
+              <LabelWithHint for="pf-step-duration" :label="t('editor.profile.fields.step_duration_sec')" :hint="t('help.fields.step_duration_sec')" />
+              <input id="pf-step-duration" v-model.number="form.profile.step_duration_sec" name="step_duration_sec" class="input num" type="number" min="5" max="3600" step="1" :aria-invalid="Boolean(profileErr('step_duration_sec'))" />
               <span v-if="profileErr('step_duration_sec')" class="field-error">{{ profileErr('step_duration_sec') }}</span>
-            </label>
-            <label class="field">
-              <span class="field-label">{{ t('editor.profile.fields.max_steps') }}</span>
-              <input v-model.number="form.profile.max_steps" class="input num" type="number" min="1" max="100" step="1" :aria-invalid="Boolean(profileErr('max_steps'))" />
+            </div>
+            <div class="field">
+              <LabelWithHint for="pf-max-steps" :label="t('editor.profile.fields.max_steps')" :hint="t('help.fields.max_steps')" />
+              <input id="pf-max-steps" v-model.number="form.profile.max_steps" name="max_steps" class="input num" type="number" min="1" max="100" step="1" :aria-invalid="Boolean(profileErr('max_steps'))" />
               <span v-if="profileErr('max_steps')" class="field-error">{{ profileErr('max_steps') }}</span>
-            </label>
-            <label class="field">
-              <span class="field-label">{{ t('editor.profile.fields.max_error_rate_pct') }}</span>
-              <input v-model.number="form.profile.max_error_rate_pct" class="input num" type="number" min="0" max="100" step="0.1" :aria-invalid="Boolean(profileErr('max_error_rate'))" />
+            </div>
+            <div class="field">
+              <LabelWithHint for="pf-max-error" :label="t('editor.profile.fields.max_error_rate_pct')" :hint="t('help.fields.max_error_rate_pct')" />
+              <input id="pf-max-error" v-model.number="form.profile.max_error_rate_pct" name="max_error_rate_pct" class="input num" type="number" min="0" max="100" step="0.1" :aria-invalid="Boolean(profileErr('max_error_rate'))" />
               <span v-if="profileErr('max_error_rate')" class="field-error">{{ profileErr('max_error_rate') }}</span>
-            </label>
-            <label class="field">
-              <span class="field-label">{{ t('editor.profile.fields.max_p95_ms') }}</span>
-              <input v-model.number="form.profile.max_p95_ms" class="input num" type="number" min="1" step="1" :placeholder="t('editor.optional')" :aria-invalid="Boolean(profileErr('max_p95_ms'))" />
+            </div>
+            <div class="field">
+              <LabelWithHint for="pf-max-p95" :label="t('editor.profile.fields.max_p95_ms')" :hint="t('help.fields.max_p95_ms')" />
+              <input id="pf-max-p95" v-model.number="form.profile.max_p95_ms" name="max_p95_ms" class="input num" type="number" min="1" step="1" :placeholder="t('editor.optional')" :aria-invalid="Boolean(profileErr('max_p95_ms'))" />
               <span v-if="profileErr('max_p95_ms')" class="field-error">{{ profileErr('max_p95_ms') }}</span>
-            </label>
+            </div>
+          </div>
+          <div v-if="summaryText" class="load-summary stack-sm">
+            <p class="summary-line">{{ summaryText }}</p>
+            <p v-if="loadSummary?.heavy" class="callout callout-warning small">
+              <Icon name="warning" :size="14" />{{ t('editor.summary.heavy') }}
+            </p>
           </div>
           <div v-if="effective.length" class="effective">
             <p class="field-label">{{ t('editor.profile.effective') }}</p>
@@ -382,7 +459,7 @@ function profileErr(field: string): string | undefined {
         </template>
         <div class="stack">
           <p class="field-hint">
-            {{ t('editor.flow.templating') }} <code>{{ TEMPLATE_VAR }}</code> · <code>{{ TEMPLATE_SECRET }}</code>
+            {{ t('editor.flow.templating') }} <code>{{ TEMPLATE_VAR }}</code>, <code>{{ TEMPLATE_SECRET }}</code>
           </p>
           <p v-if="errors.flow" class="field-error">{{ errors.flow.text }} <span v-if="errors.flow.detail" class="muted">{{ errors.flow.detail }}</span></p>
           <StepEditor
@@ -402,26 +479,29 @@ function profileErr(field: string): string | undefined {
 
       <Panel :title="t('editor.slo.title')">
         <div class="form-grid">
-          <label class="field">
-            <span class="field-label">{{ t('editor.slo.p95') }}</span>
-            <input v-model.number="form.sloP95Ms" class="input num" type="number" min="1" step="1" :placeholder="t('editor.optional')" :aria-invalid="Boolean(errors.slo_p95_ms)" />
+          <div class="field">
+            <LabelWithHint for="slo-p95" :label="t('editor.slo.p95')" :hint="t('help.fields.sloP95')" />
+            <input id="slo-p95" v-model.number="form.sloP95Ms" name="slo_p95_ms" class="input num" type="number" min="1" step="1" :placeholder="t('editor.optional')" :aria-invalid="Boolean(errors.slo_p95_ms)" />
             <span v-if="errors.slo_p95_ms" class="field-error">{{ errors.slo_p95_ms.text }}</span>
-          </label>
-          <label class="field">
-            <span class="field-label">{{ t('editor.slo.errorRatePct') }}</span>
-            <input v-model.number="form.sloErrorPct" class="input num" type="number" min="0" max="100" step="0.1" :placeholder="t('editor.optional')" :aria-invalid="Boolean(errors.slo_max_error_rate)" />
+          </div>
+          <div class="field">
+            <LabelWithHint for="slo-error" :label="t('editor.slo.errorRatePct')" :hint="t('help.fields.sloError')" />
+            <input id="slo-error" v-model.number="form.sloErrorPct" name="slo_error_pct" class="input num" type="number" min="0" max="100" step="0.1" :placeholder="t('editor.optional')" :aria-invalid="Boolean(errors.slo_max_error_rate)" />
             <span v-if="errors.slo_max_error_rate" class="field-error">{{ errors.slo_max_error_rate.text }}</span>
-          </label>
-          <label class="field">
-            <span class="field-label">{{ t('editor.slo.apdexT') }}</span>
-            <input v-model.number="form.apdexTMs" class="input num" type="number" min="10" max="60000" step="10" :aria-invalid="Boolean(errors.apdex_t_ms)" />
+          </div>
+          <div class="field">
+            <LabelWithHint for="slo-apdex" :label="t('editor.slo.apdexT')" :hint="t('help.fields.apdexT')" />
+            <input id="slo-apdex" v-model.number="form.apdexTMs" name="apdex_t_ms" class="input num" type="number" min="10" max="60000" step="10" :aria-invalid="Boolean(errors.apdex_t_ms)" />
             <span v-if="errors.apdex_t_ms" class="field-error">{{ errors.apdex_t_ms.text }}</span>
             <span v-else class="field-hint">{{ t('editor.slo.apdexHint') }}</span>
-          </label>
+          </div>
         </div>
       </Panel>
 
       <Panel :title="t('editor.secrets.title')">
+        <template #actions>
+          <HelpHint :term="t('editor.secrets.title')" :text="t('help.fields.secrets')" />
+        </template>
         <div class="stack">
           <p class="field-hint">{{ t('editor.secrets.hint') }}</p>
           <div v-if="missingSecrets.length" class="callout callout-warning small" role="status">
@@ -437,6 +517,7 @@ function profileErr(field: string): string | undefined {
           <div v-for="(row, index) in secrets" :key="index" class="secret-row" :class="{ removed: row.remove }">
             <input
               v-model="row.name"
+              name="row_name"
               class="input mono"
               :readonly="row.stored"
               maxlength="50"
@@ -446,6 +527,7 @@ function profileErr(field: string): string | undefined {
             />
             <input
               v-model="row.value"
+              name="row_value"
               class="input mono"
               type="password"
               autocomplete="new-password"
@@ -465,6 +547,7 @@ function profileErr(field: string): string | undefined {
 
       <Panel :title="t('dryRun.title')" :description="t('dryRun.hint')">
         <template #actions>
+          <HelpHint :term="t('dryRun.title')" :text="t('help.fields.dryRun')" />
           <button type="button" class="btn btn-sm" :disabled="saving || dryRunning" @click="runDry">
             <Icon name="play" :size="12" />{{ dryRunning ? t('dryRun.running') : t('dryRun.button') }}
           </button>
@@ -490,6 +573,20 @@ function profileErr(field: string): string | undefined {
   justify-content: space-between;
   gap: var(--space-3);
   flex-wrap: wrap;
+}
+
+.form-top {
+  scroll-margin-top: var(--space-3);
+}
+
+.load-summary {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}
+
+.summary-line {
+  margin: 0;
+  font-weight: 500;
 }
 
 .name-field {

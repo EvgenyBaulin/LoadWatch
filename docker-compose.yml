@@ -116,8 +116,9 @@ services:
     restart: unless-stopped
 
   # Демо-сайт для нагрузки. Адрес для LoadWatch: http://demo-target:8081
-  # Подтверждение владения файлом: задайте DEMO_VERIFY_TOKEN (токен из LoadWatch)
-  # в shell или .env и выполните docker compose up -d demo-target.
+  # У имени контейнера нет DNS-зоны, поэтому владение подтверждается локальной командой
+  # (нужен ALLOW_PRIVATE_TARGETS=true):
+  #   docker compose exec api python -m loadwatch.verification.local <site_id>
   demo-target:
     build:
       context: .
@@ -125,7 +126,6 @@ services:
     image: loadwatch-demo-target:local
     environment:
       DEMO_PORT: "8081"
-      DEMO_VERIFY_TOKEN: ${DEMO_VERIFY_TOKEN:-}
       DEMO_CAPACITY_RPS: ${DEMO_CAPACITY_RPS:-50}
       DEMO_LATENCY_MS: ${DEMO_LATENCY_MS:-0}
       DEMO_ADMIN_TOKEN: ${DEMO_ADMIN_TOKEN:-}

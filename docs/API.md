@@ -60,8 +60,8 @@
 | GET | `/sites` | Список (пагинация) |
 | GET | `/sites/{id}` | Сайт |
 | DELETE | `/sites/{id}` | Удалить вместе со сценариями и историей |
-| GET | `/sites/{id}/verification` | Токен и инструкции для DNS и HTTP |
-| POST | `/sites/{id}/verify` | `{method: "dns" \| "http"}` |
+| GET | `/sites/{id}/verification` | Токен и инструкция для TXT-записи DNS |
+| POST | `/sites/{id}/verify` | `{method?: "dns"}` (единственный способ — TXT-запись) |
 
 ### Сценарии
 
@@ -72,6 +72,9 @@
 | GET / PUT / DELETE | `/scenarios/{id}` | Прочитать, заменить, удалить |
 | PUT | `/scenarios/{id}/secrets` | `{"secrets": {"NAME": "value" \| null}}` — только запись |
 | POST | `/scenarios/{id}/dry-run` | Один проход потока синхронно; результат по шагам |
+| GET | `/scenario-templates` | Готовые сценарии для любого сайта (см. ниже) |
+
+`GET /scenario-templates` отдаёт список `{id, needs_editing, scenario}`. `id` — стабильный машинный ключ (`quick_check`, `normal_day`, `gradual_growth`, `find_ceiling`, `login_flow`, `api_health`); названия и описания переводит клиент. `scenario` — готовое тело для `POST /sites/{id}/scenarios`, уже обрезанное лимитами сервера (`MAX_RPS`, `MAX_DURATION_SEC`). `needs_editing: true` — пути или тело запроса нужно поправить под свой сайт. Ничего не сохраняется, пока клиент сам не создаст сценарий.
 
 ### Запуски и расписание
 

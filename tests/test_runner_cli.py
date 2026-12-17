@@ -55,7 +55,7 @@ def make_site(
             name=host,
             url=f"http://{host}:{port}",
             verification_status="verified",
-            verification_method="http",
+            verification_method="dns",
             last_verified_at=utcnow(),
             **site_kw,
         )
@@ -206,7 +206,7 @@ def test_lost_ownership_stops_queued_run(
         stored.last_verified_at = utcnow() - timedelta(days=8)
         session.commit()
     run = queue(factory, site, scenario)
-    verifier = FakeVerifier("http")
+    verifier = FakeVerifier("dns")
     verifier.outcome = VerificationOutcome.TOKEN_NOT_FOUND
     report = tick(factory, settings, resolver=dns, verifiers=VerifierRegistry([verifier]))
     assert (report.reverified, report.lost_ownership) == (1, 1)

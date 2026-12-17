@@ -29,18 +29,13 @@ withDefaults(defineProps<{ height?: number; width?: string; lines?: number }>(),
 .skeleton {
   display: block;
   border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, var(--skeleton-from) 25%, var(--skeleton-to) 50%, var(--skeleton-from) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s ease-in-out infinite;
+  background: var(--skeleton-from);
+  animation: pulse 1.6s ease-in-out infinite;
 }
 
-@keyframes shimmer {
-  from {
-    background-position: 200% 0;
-  }
-
-  to {
-    background-position: -200% 0;
+@keyframes pulse {
+  50% {
+    background: var(--skeleton-to);
   }
 }
 </style>

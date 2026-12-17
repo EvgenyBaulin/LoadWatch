@@ -25,7 +25,6 @@ class VerificationMethod(StrEnum):
     """Способ подтверждения владения."""
 
     DNS = "dns"
-    HTTP = "http"
 
 
 def new_verification_token() -> str:
@@ -44,7 +43,7 @@ class Site(TimestampMixin, Base):
             name="verification_status",
         ),
         CheckConstraint(
-            "verification_method IS NULL OR verification_method IN ('dns', 'http')",
+            "verification_method IS NULL OR verification_method IN ('dns')",
             name="verification_method",
         ),
         # Для выборки сайтов, которым пора на перепроверку.

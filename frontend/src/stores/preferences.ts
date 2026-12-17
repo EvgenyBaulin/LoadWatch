@@ -37,6 +37,17 @@ export const usePreferencesStore = defineStore('preferences', () => {
   // Явный выбор языка пользователем (в этом браузере) важнее users.locale.
   const hasExplicitLocale = ref(isLocale(readStorage(LOCALE_STORAGE_KEY)))
   const locale = ref<Locale>(i18n.global.locale.value)
+  // Последний открытый сайт: держит пункты сайта в навигации на страницах без siteId в адресе.
+  // Только в памяти: при выходе из аккаунта сбрасывается.
+  const lastSiteId = ref<string | null>(null)
+
+  function rememberSite(id: string | null | undefined): void {
+    if (id) lastSiteId.value = id
+  }
+
+  function forgetSite(): void {
+    lastSiteId.value = null
+  }
 
   function resolve(mode: ThemeMode): ResolvedTheme {
     if (mode === 'system') return media.matches ? 'dark' : 'light'
@@ -98,6 +109,9 @@ export const usePreferencesStore = defineStore('preferences', () => {
     resolvedTheme,
     locale,
     hasExplicitLocale,
+    lastSiteId,
+    rememberSite,
+    forgetSite,
     setThemeMode,
     cycleTheme,
     setLocale,

@@ -154,3 +154,63 @@ def test_crash_on_one_site_does_not_stop_batch(
     fake_verifiers["dns"].verify = flaky  # type: ignore[method-assign, assignment]
     reports = service.reverify_due()
     assert [r.outcome for r in reports] == [VerificationOutcome.ERROR, VerificationOutcome.VERIFIED]
+
+
+def local_service(
+    session: Session,
+    make_settings: Callable[..., Settings],
+    fake_verifiers: dict[str, FakeVerifier],
+    fake_dns: FakeDns,
+    *,
+    allow_private_targets: bool,
+) -> SiteService:
+    registry = VerifierRegistry(list(fake_verifiers.values()))
+    settings = make_settings(reverify_days=7, allow_private_targets=allow_private_targets)
+    return SiteService(session, settings, registry, fake_dns)
+
+
+def test_local_confirmation_is_kept_when_private_targets_allowed(
+    session: Session,
+    make_settings: Callable[..., Settings],
+    fake_verifiers: dict[str, FakeVerifier],
+    fake_dns: FakeDns,
+) -> None:
+    service = local_service(
+        session, make_settings, fake_verifiers, fake_dns, allow_private_targets=True
+    )
+    site = make_site(session, verified_days_ago=8)
+    site.verification_method = None
+    session.commit()
+    now = utcnow()
+
+    [report] = service.reverify_due(now=now)
+
+    assert report.outcome is VerificationOutcome.VERIFIED
+    assert not report.lost_ownership
+    session.refresh(site)
+    assert site.is_verified
+    assert site.last_verified_at == now
+    assert site.verification_checked_at == now
+    assert fake_verifiers["dns"].calls == []
+
+
+def test_local_confirmation_is_revoked_when_private_targets_not_allowed(
+    session: Session,
+    make_settings: Callable[..., Settings],
+    fake_verifiers: dict[str, FakeVerifier],
+    fake_dns: FakeDns,
+) -> None:
+    service = local_service(
+        session, make_settings, fake_verifiers, fake_dns, allow_private_targets=False
+    )
+    site = make_site(session, verified_days_ago=8)
+    site.verification_method = None
+    session.commit()
+
+    [report] = service.reverify_due()
+
+    assert report.outcome is VerificationOutcome.TOKEN_NOT_FOUND
+    assert report.lost_ownership
+    session.refresh(site)
+    assert site.verification_status == VerificationStatus.UNVERIFIED.value
+    assert fake_verifiers["dns"].calls == []

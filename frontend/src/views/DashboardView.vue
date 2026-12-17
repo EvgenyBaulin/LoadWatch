@@ -26,11 +26,13 @@ import StatPanel, { type StatLevel } from '@/components/StatPanel.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import TimeRangePicker from '@/components/TimeRangePicker.vue'
 import RegressionFindings from '@/components/RegressionFindings.vue'
+import SiteVerdict from '@/components/SiteVerdict.vue'
 import { useErrorText } from '@/composables/useErrorText'
 import { useFormat } from '@/composables/useFormat'
 import { useResource } from '@/composables/useResource'
 import { REFRESH_MS, REFRESH_OPTIONS, type RefreshKey, useTimeRange } from '@/composables/useTimeRange'
 import { tk } from '@/i18n'
+import { deriveHealth, ERROR_GUIDE_WARN } from '@/utils/siteHealth'
 import { ALERT_TYPE_KEYS, RUN_SOURCE_KEYS } from '@/i18n/labels'
 
 const route = useRoute()
@@ -158,31 +160,34 @@ const last = computed(() => summary.value?.last_run ?? null)
 const sloP95 = computed(() => scenario.value?.slo_p95_ms ?? null)
 const sloErr = computed(() => scenario.value?.slo_max_error_rate ?? null)
 
-function p95Level(value: number | undefined): StatLevel {
-  if (value === undefined) return 'neutral'
-  if (sloP95.value === null) return 'neutral'
-  if (value <= sloP95.value * 0.8) return 'ok'
-  return value <= sloP95.value ? 'warn' : 'bad'
-}
+// Последний запуск ступенчатый, если у него есть результат по ступеням.
+const lastIsStepLoad = computed(() => Boolean(lastRun.value?.summary?.step_load))
 
-function errorLevel(value: number | undefined): StatLevel {
-  if (value === undefined) return 'neutral'
-  if (sloErr.value !== null) return value <= sloErr.value ? (value <= sloErr.value / 2 ? 'ok' : 'warn') : 'bad'
-  if (value <= 0.01) return 'ok'
-  return value <= 0.05 ? 'warn' : 'bad'
-}
+// Один расчёт уровней на плитки и вердикт.
+const health = computed(() =>
+  deriveHealth({
+    p95Ms: last.value?.metrics?.latency_p95_ms,
+    errorRate: last.value?.metrics?.error_rate,
+    apdex: last.value?.metrics?.apdex,
+    sloMetPct: summary.value?.slo_met_pct,
+    sloP95Ms: sloP95.value,
+    sloErrorRate: sloErr.value,
+    stepLoad: lastIsStepLoad.value,
+  }),
+)
 
-function apdexLevel(value: number | null | undefined): StatLevel {
-  if (value === null || value === undefined) return 'neutral'
-  if (value >= 0.85) return 'ok'
-  return value >= 0.7 ? 'warn' : 'bad'
-}
+// Обычный (не ступенчатый) тест периода: из него вердикту можно брать p95 и долю ошибок.
+const ordinaryRun = computed(() => {
+  const lastId = last.value?.id
+  const point = [...points.value].reverse().find((p) => p.ceiling_rps === null && p.run_id !== lastId)
+  return point ? { p95Ms: point.latency_p95_ms, errorRate: point.error_rate } : null
+})
 
-function sloPctLevel(value: number | null | undefined): StatLevel {
-  if (value === null || value === undefined) return 'neutral'
-  if (value >= 99) return 'ok'
-  return value >= 90 ? 'warn' : 'bad'
-}
+// Подпись периода для счётчика запусков: дни — только если диапазон кратен суткам.
+const wholeDays = computed(() => {
+  const ms = tr.range.value.to.getTime() - tr.range.value.from.getTime()
+  return ms >= 86400_000 && Math.abs(ms / 86400_000 - Math.round(ms / 86400_000)) < 0.01
+})
 
 const LEVEL_KEYS: Record<StatLevel, string> = {
   ok: tk('stat.level.ok'),
@@ -191,47 +196,76 @@ const LEVEL_KEYS: Record<StatLevel, string> = {
   neutral: tk('stat.level.neutral'),
 }
 
+// Ряды по запускам периода для мини-графиков плиток (точки идут от старых к новым).
+const sparks = computed(() => {
+  const pts = metrics.value?.points ?? []
+  const present = (values: (number | null)[]): number[] => values.filter((v): v is number => v !== null)
+  return {
+    p95: pts.map((p) => p.latency_p95_ms),
+    error: pts.map((p) => p.error_rate),
+    rps: pts.map((p) => p.rps),
+    apdex: present(pts.map((p) => p.apdex)),
+    ceiling: present(pts.map((p) => p.ceiling_rps)),
+  }
+})
+
 const stats = computed(() => {
   const m = last.value?.metrics
   const s = summary.value
-  const p95 = p95Level(m?.latency_p95_ms)
-  const err = errorLevel(m?.error_rate)
-  const apdex = apdexLevel(m?.apdex)
-  const slo = sloPctLevel(s?.slo_met_pct)
+  const h = health.value
   const ceiling = s?.ceiling_rps ?? null
   return [
     {
       title: t('stat.p95'),
+      help: t('help.glossary.p95.text'),
       value: fmt.ms(m?.latency_p95_ms),
-      level: p95,
+      level: h.p95,
       hint: sloP95.value !== null ? t('stat.sloTarget', { value: fmt.ms(sloP95.value) }) : t('stat.noSlo'),
+      series: sparks.value.p95,
     },
     {
       title: t('stat.errorRate'),
+      help: t('help.glossary.errorRate.text'),
       value: fmt.percent(m?.error_rate),
-      level: err,
-      hint: sloErr.value !== null ? t('stat.sloTarget', { value: fmt.percent(sloErr.value) }) : t('stat.noSlo'),
+      level: h.error,
+      hint: lastIsStepLoad.value
+        ? t('stat.stepLoadErrors')
+        : sloErr.value !== null
+          ? t('stat.sloTarget', { value: fmt.percent(sloErr.value) })
+          : t('stat.noSloGuide', { value: fmt.percent(ERROR_GUIDE_WARN) }),
+      series: sparks.value.error,
     },
     {
       title: t('stat.rps'),
+      help: t('help.glossary.rps.text'),
       value: fmt.rps(m?.rps),
       level: 'neutral' as StatLevel,
       hint: m ? t('stat.requestsCount', { n: fmt.num(m.requests, 0) }) : '',
+      series: sparks.value.rps,
     },
     {
       title: t('stat.apdex'),
+      help: t('help.glossary.apdex.text'),
       value: m?.apdex === null || m?.apdex === undefined ? fmt.dash.value : fmt.num(m.apdex, 2),
-      level: apdex,
+      level: h.apdex,
       hint: scenario.value ? t('stat.apdexT', { value: fmt.ms(scenario.value.apdex_t_ms) }) : '',
+      series: sparks.value.apdex,
     },
     {
       title: t('stat.sloPct'),
+      help: t('help.glossary.slo.text'),
       value: fmt.percentValue(s?.slo_met_pct),
-      level: slo,
-      hint: s ? t('stat.runsInDays', { n: s.runs_in_period, days: s.period_days }, s.runs_in_period) : '',
+      level: h.sloPct,
+      hint: s
+        ? wholeDays.value
+          ? t('stat.runsInDays', { n: s.runs_in_period, days: s.period_days }, s.runs_in_period)
+          : t('stat.runsInPeriod', { n: s.runs_in_period }, s.runs_in_period)
+        : '',
+      series: undefined,
     },
     {
       title: t('stat.ceiling'),
+      help: t('help.glossary.ceiling.text'),
       value:
         ceiling === null
           ? fmt.dash.value
@@ -240,6 +274,7 @@ const stats = computed(() => {
             : fmt.rps(ceiling),
       level: 'neutral' as StatLevel,
       hint: s?.ceiling_is_lower_bound ? t('stat.ceilingLowerBound') : t('stat.ceilingHint'),
+      series: sparks.value.ceiling,
     },
   ]
 })
@@ -427,7 +462,7 @@ function alertRegression(alert: AlertOut) {
 <template>
   <Teleport to="#topbar-controls" defer>
     <label class="sr-only" for="site-select">{{ t('dashboard.site') }}</label>
-    <select id="site-select" class="select site-select" :value="siteId" @change="switchSite">
+    <select id="site-select" name="site" class="select site-select" :value="siteId" @change="switchSite">
       <option v-if="!sites.data.value" :value="siteId">{{ site.data.value?.name ?? t('common.loading') }}</option>
       <option v-for="s in sites.data.value?.items ?? []" :key="s.id" :value="s.id">{{ s.name }}</option>
     </select>
@@ -451,6 +486,7 @@ function alertRegression(alert: AlertOut) {
     <label class="sr-only" for="refresh-select">{{ t('refresh.label') }}</label>
     <select
       id="refresh-select"
+      name="refresh"
       class="select refresh-select"
       :value="tr.refreshKey.value"
       :title="t('refresh.label')"
@@ -462,6 +498,16 @@ function alertRegression(alert: AlertOut) {
 
   <div class="page dashboard">
     <ErrorMessage v-if="error" :error="error" retry @retry="load()" />
+
+    <SiteVerdict
+      v-if="!error || summary"
+      :site-id="siteId"
+      :summary="summary"
+      :verified="site.data.value ? site.data.value.verification_status === 'verified' : null"
+      :health="health"
+      :step-load="lastIsStepLoad"
+      :ordinary="ordinaryRun"
+    />
 
     <div v-for="alert in alerts" :key="alert.id" class="callout callout-error alert-banner" role="alert">
       <Icon name="warning" />
@@ -475,11 +521,6 @@ function alertRegression(alert: AlertOut) {
         <RouterLink v-if="alert.run_id" :to="`/runs/${alert.run_id}`" class="small">{{ t('alerts.openRun') }}</RouterLink>
       </div>
     </div>
-
-    <p v-if="site.data.value && site.data.value.verification_status !== 'verified'" class="callout callout-warning small">
-      {{ t('dashboard.notVerified') }}
-      <RouterLink :to="`/sites/${siteId}`">{{ t('dashboard.goVerify') }}</RouterLink>
-    </p>
 
     <p v-if="saturatedCount" class="callout callout-warning small">
       <Icon name="warning" :size="14" />
@@ -497,6 +538,8 @@ function alertRegression(alert: AlertOut) {
         :level="stat.level"
         :level-text="t(LEVEL_KEYS[stat.level])"
         :hint="stat.hint"
+        :help="stat.help"
+        :series="stat.series"
         :loading="loading && !summary"
       />
     </div>
@@ -592,7 +635,9 @@ function alertRegression(alert: AlertOut) {
           <RouterLink :to="`/runs/${stepRun.id}`" class="small">{{ fmt.dateTimeShort(stepRun.started_at) }}</RouterLink>
         </template>
         <Skeleton v-if="loading && !summary" :height="220" />
-        <EmptyState v-else-if="!stepLoad" :title="t('charts.noStepLoad')" :text="t('charts.noStepLoadText')" compact />
+        <EmptyState v-else-if="!stepLoad" :title="t('charts.noStepLoad')" :text="t('charts.noStepLoadText')" compact>
+          <RouterLink :to="`/sites/${siteId}/scenarios/new`" class="btn btn-primary">{{ t('site.newScenario') }}</RouterLink>
+        </EmptyState>
         <template v-else>
           <p v-if="stepRun?.generator_saturated" class="callout callout-warning small sat">
             {{ t('run.saturatedWarning') }}
@@ -614,7 +659,9 @@ function alertRegression(alert: AlertOut) {
           <RouterLink :to="`/sites/${siteId}/runs`" class="btn btn-sm">{{ t('dashboard.allRuns') }}</RouterLink>
         </template>
         <div v-if="loading && !metrics" class="pad"><Skeleton :lines="4" /></div>
-        <EmptyState v-else-if="!recentRuns.length" :title="t('dashboard.noData')" :text="t('dashboard.noDataText')" compact />
+        <EmptyState v-else-if="!recentRuns.length" :title="t('dashboard.noData')" :text="t('dashboard.noDataText')" compact>
+          <RouterLink :to="`/sites/${siteId}#run-now`" class="btn btn-primary">{{ t('runNow.start') }}</RouterLink>
+        </EmptyState>
         <div v-else class="table-wrap">
           <table class="table">
             <caption class="sr-only">{{ t('dashboard.recentRuns') }}</caption>
@@ -631,17 +678,19 @@ function alertRegression(alert: AlertOut) {
             <tbody>
               <tr v-for="p in recentRuns" :key="p.run_id">
                 <td><RouterLink :to="`/runs/${p.run_id}`">{{ fmt.dateTime(p.started_at) }}</RouterLink></td>
-                <td>{{ t(RUN_SOURCE_KEYS[p.source]) }}<span v-if="p.label" class="muted"> · {{ p.label }}</span></td>
+                <td>{{ t(RUN_SOURCE_KEYS[p.source]) }}<span v-if="p.label" class="muted">, {{ p.label }}</span></td>
                 <td class="num">{{ fmt.ms(p.latency_p95_ms) }}</td>
                 <td class="num">{{ fmt.rps(p.rps) }}</td>
                 <td class="num">{{ fmt.percent(p.error_rate) }}</td>
-                <td class="row">
-                  <span v-if="p.generator_saturated" class="badge badge-warning" :title="t('run.saturatedWarning')">
-                    <Icon name="warning" :size="11" />{{ t('run.saturated') }}
-                  </span>
-                  <span v-if="p.regression_detected" class="badge badge-error">{{ t('sites.regression') }}</span>
-                  <span v-if="p.slo_met === true" class="badge badge-success">{{ t('run.sloMet') }}</span>
-                  <span v-else-if="p.slo_met === false" class="badge badge-error">{{ t('run.sloMissed') }}</span>
+                <td>
+                  <div class="row marks">
+                    <span v-if="p.generator_saturated" class="badge badge-warning" :title="t('run.saturatedWarning')">
+                      <Icon name="warning" :size="11" />{{ t('run.saturated') }}
+                    </span>
+                    <span v-if="p.regression_detected" class="badge badge-error">{{ t('sites.regression') }}</span>
+                    <span v-if="p.slo_met === true" class="badge badge-success">{{ t('run.sloMet') }}</span>
+                    <span v-else-if="p.slo_met === false" class="badge badge-error">{{ t('run.sloMissed') }}</span>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -649,7 +698,7 @@ function alertRegression(alert: AlertOut) {
         </div>
       </Panel>
     </div>
-    <p v-if="last" class="small muted">
+    <p v-if="last" class="small muted last-run">
       {{ t('dashboard.lastRun') }}
       <RouterLink :to="`/runs/${last.id}`">{{ fmt.dateTime(last.finished_at) }}</RouterLink>
       <StatusBadge kind="run" :status="last.status" />
@@ -658,6 +707,22 @@ function alertRegression(alert: AlertOut) {
 </template>
 
 <style scoped>
+.last-run {
+  margin-top: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.last-run a {
+  white-space: nowrap;
+}
+
+.marks {
+  flex-wrap: nowrap;
+}
+
 .site-select {
   width: auto;
   max-width: 220px;

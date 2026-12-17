@@ -46,7 +46,7 @@ def delete_site(site_id: uuid.UUID, user: CurrentUser, service: SiteServiceDep) 
 def get_verification(
     site_id: uuid.UUID, user: CurrentUser, service: SiteServiceDep
 ) -> VerificationInfoOut:
-    """Токен и инструкции: TXT-запись или файл ``/.well-known``."""
+    """Токен и инструкция: какую TXT-запись добавить в DNS."""
     return service.verification_info(user, site_id)
 
 
@@ -60,7 +60,7 @@ def verify_site(
     alerts: AlertManagerDep,
 ) -> SiteOut:
     """Проверить владение; при неудаче — 422 ``verification_failed`` с причиной."""
-    # Каждая проверка — исходящий DNS/HTTP-запрос, поэтому частота ограничена.
+    # Каждая проверка — исходящий DNS-запрос, поэтому частота ограничена.
     request.app.state.verify_rate_limiter.hit(f"verify:{user.id}")
     try:
         site = service.verify(user, site_id, data.method)

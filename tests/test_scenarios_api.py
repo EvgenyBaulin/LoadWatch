@@ -68,7 +68,7 @@ def add_site(api: TestClient, headers: dict[str, str], port: int = 80, verify: b
     site = api.post("/api/v1/sites", json={"url": url}, headers=headers).json()
     if verify:
         response = api.post(
-            f"/api/v1/sites/{site['id']}/verify", json={"method": "http"}, headers=headers
+            f"/api/v1/sites/{site['id']}/verify", json={"method": "dns"}, headers=headers
         )
         assert response.status_code == 200, response.text
     return str(site["id"])
