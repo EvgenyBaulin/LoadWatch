@@ -1,0 +1,33 @@
+# Секреты и шаблон окружения — только у владельца и на сервере
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Фронтенд
+node_modules/
+frontend/dist/
+*.local
+
+# Файлы времени выполнения
+/logs/
+*.log
+/reports/
+
+# ОС и редакторы
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,89 @@
+{
+  "comment": "Исключения из проверки hints:check. Каждое с причиной. file — путь от frontend/, kind — th | label | control | panel | stat | column, match — подстрока исходного текста тега.",
+  "entries": [
+    {
+      "file": "src/views/DashboardView.vue",
+      "kind": "label",
+      "match": "for=\"site-select\"",
+      "reason": "Элемент верхней панели: поясняется названием (aria-label) и title, значок «?» не нужен по решению владельца"
+    },
+    {
+      "file": "src/views/DashboardView.vue",
+      "kind": "control",
+      "match": "id=\"site-select\"",
+      "reason": "Элемент верхней панели: поясняется названием (aria-label) и title, значок «?» не нужен по решению владельца"
+    },
+    {
+      "file": "src/views/DashboardView.vue",
+      "kind": "label",
+      "match": "for=\"refresh-select\"",
+      "reason": "Элемент верхней панели: поясняется названием (aria-label) и title, значок «?» не нужен по решению владельца"
+    },
+    {
+      "file": "src/views/DashboardView.vue",
+      "kind": "control",
+      "match": "id=\"refresh-select\"",
+      "reason": "Элемент верхней панели: поясняется названием (aria-label) и title, значок «?» не нужен по решению владельца"
+    },
+    {
+      "file": "src/views/LoginView.vue",
+      "kind": "label",
+      "match": "name=\"email\"",
+      "reason": "Страницы входа и регистрации вне перечня страниц с пояснениями: поля email и пароль понятны без подсказки, а всплывающие окна мешали бы вводу"
+    },
+    {
+      "file": "src/views/LoginView.vue",
+      "kind": "label",
+      "match": "name=\"password\"",
+      "reason": "Страницы входа и регистрации вне перечня страниц с пояснениями: поля email и пароль понятны без подсказки, а всплывающие окна мешали бы вводу"
+    },
+    {
+      "file": "src/views/LoginView.vue",
+      "kind": "control",
+      "match": "name=\"email\"",
+      "reason": "Страницы входа и регистрации вне перечня страниц с пояснениями: поля email и пароль понятны без подсказки, а всплывающие окна мешали бы вводу"
+    },
+    {
+      "file": "src/views/LoginView.vue",
+      "kind": "control",
+      "match": "name=\"password\"",
+      "reason": "Страницы входа и регистрации вне перечня страниц с пояснениями: поля email и пароль понятны без подсказки, а всплывающие окна мешали бы вводу"
+    },
+    {
+      "file": "src/views/RegisterView.vue",
+      "kind": "label",
+      "match": "name=\"email\"",
+      "reason": "Страницы входа и регистрации вне перечня страниц с пояснениями: поля email и пароль понятны без подсказки, а всплывающие окна мешали бы вводу"
+    },
+    {
+      "file": "src/views/RegisterView.vue",
+      "kind": "label",
+      "match": "name=\"password\"",
+      "reason": "Страницы входа и регистрации вне перечня страниц с пояснениями: поля email и пароль понятны без подсказки, а всплывающие окна мешали бы вводу"
+    },
+    {
+      "file": "src/views/RegisterView.vue",
+      "kind": "label",
+      "match": "name=\"invite_code\"",
+      "reason": "Страницы входа и регистрации вне перечня страниц с пояснениями: поля email и пароль понятны без подсказки, а всплывающие окна мешали бы вводу"
+    },
+    {
+      "file": "src/views/RegisterView.vue",
+      "kind": "control",
+      "match": "name=\"email\"",
+      "reason": "Страницы входа и регистрации вне перечня страниц с пояснениями: поля email и пароль понятны без подсказки, а всплывающие окна мешали бы вводу"
+    },
+    {
+      "file": "src/views/RegisterView.vue",
+      "kind": "control",
+      "match": "name=\"password\"",
+      "reason": "Страницы входа и регистрации вне перечня страниц с пояснениями: поля email и пароль понятны без подсказки, а всплывающие окна мешали бы вводу"
+    },
+    {
+      "file": "src/views/RegisterView.vue",
+      "kind": "control",
+      "match": "name=\"invite_code\"",
+      "reason": "Страницы входа и регистрации вне перечня страниц с пояснениями: поля email и пароль понятны без подсказки, а всплывающие окна мешали бы вводу"
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+/*
+ * Дизайн-токены LoadWatch. Компоненты используют только эти переменные,
+ * тема переключается атрибутом data-theme на <html> (см. index.html и stores/preferences.ts).
+ * Контраст текста и статусных цветов проверен по WCAG AA (≥ 4.5:1), границ полей — не ниже 3:1.
+ */
+
+:root {
+  /* Типографика: IBM Plex (подключается в main.ts), шкала 12 / 13 / 14 / 16 / 20 / 28. */
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-base: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 20px;
+  --fs-stat: 28px;
+  --lh: 1.45;
+
+  /* Сетка и отступы. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --radius: 4px;
+  --radius-panel: 6px;
+  --radius-sm: 2px;
+  --nav-width: 208px;
+  --topbar-height: 48px;
+  --bottom-nav-height: 56px;
+  --control-height: 32px;
+}
+
+/* Тёмная тема — основная. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #121413;
+  --bg-elevated: #0d0f0e;
+  --surface: #191c1b;
+  --surface-2: #212524;
+  --surface-hover: #282d2b;
+  --border: #2f3533;
+  --border-strong: #4a524f;
+  --text: #e3e7e5;
+  --text-muted: #a6adaa;
+  --text-faint: #909995;
+  --nav-disabled: #69736e;
+  --text-on-accent: #1a1006;
+  --control-border: #737d79;
+
+  --accent: #ff9830;
+  --accent-hover: #ffad5c;
+  --accent-text: #ff9830;
+  --accent-soft: rgba(255, 152, 48, 0.14);
+  --focus-ring: #ffb066;
+
+  --success: #73bf69;
+  --success-soft: rgba(115, 191, 105, 0.15);
+  --warning: #f5c84a;
+  --warning-soft: rgba(245, 200, 74, 0.14);
+  --error: #ff6b7a;
+  --error-soft: rgba(255, 92, 110, 0.15);
+  --info: #6ea6ff;
+  --info-soft: rgba(110, 166, 255, 0.15);
+
+  /* Пороги stat-панелей. */
+  --threshold-ok: var(--success);
+  --threshold-warn: var(--warning);
+  --threshold-bad: var(--error);
+  --threshold-neutral: var(--text);
+
+  /* Палитра серий графиков. */
+  --series-1: #6ea6ff;
+  --series-2: #ff9830;
+  --series-3: #73bf69;
+  --series-4: #c58ae6;
+  --series-5: #f5c84a;
+  --series-6: #4fd1c5;
+  --series-7: #ff7eb6;
+  --series-8: #b3bab7;
+
+  /* Графики. */
+  --chart-grid: rgba(255, 255, 255, 0.07);
+  --chart-axis: #a6adaa;
+  --chart-tooltip-bg: #0d0f0e;
+  --chart-tooltip-text: #e3e7e5;
+  --chart-annotation-deploy: #6ea6ff;
+  --chart-annotation-comment: #a6adaa;
+  --chart-annotation-regression: #ff5c6e;
+  --chart-slo: #f5c84a;
+
+  --skeleton-from: #212524;
+  --skeleton-to: #2d3331;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  --backdrop: rgba(0, 0, 0, 0.55);
+}
+
+/* Светлая тема — равноценная: те же роли, тёмные оттенки акцента и статусов для контраста. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f1f3f2;
+  --bg-elevated: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f5f7f6;
+  --surface-hover: #e9edeb;
+  --border: #d5dad8;
+  --border-strong: #b1b9b6;
+  --text: #1a1f1d;
+  --text-muted: #4f5855;
+  --nav-disabled: #89918c;
+  --text-faint: #5f6966;
+  --text-on-accent: #ffffff;
+  --control-border: #7d8784;
+
+  --accent: #c24e00;
+  --accent-hover: #a34100;
+  --accent-text: #a34100;
+  --accent-soft: rgba(194, 78, 0, 0.1);
+  --focus-ring: #c24e00;
+
+  --success: #166a30;
+  --success-soft: rgba(27, 122, 56, 0.1);
+  --warning: #8a5d00;
+  --warning-soft: rgba(184, 128, 0, 0.13);
+  --error: #c01b30;
+  --error-soft: rgba(192, 27, 48, 0.09);
+  --info: #1d5fc2;
+  --info-soft: rgba(29, 95, 194, 0.1);
+
+  --threshold-ok: var(--success);
+  --threshold-warn: var(--warning);
+  --threshold-bad: var(--error);
+  --threshold-neutral: var(--text);
+
+  --series-1: #1d5fc2;
+  --series-2: #c24e00;
+  --series-3: #2a8a3e;
+  --series-4: #8a3bb8;
+  --series-5: #a07000;
+  --series-6: #0f8278;
+  --series-7: #c2306f;
+  --series-8: #5a6361;
+
+  --chart-grid: rgba(0, 0, 0, 0.08);
+  --chart-axis: #4f5855;
+  --chart-tooltip-bg: #1a1f1d;
+  --chart-tooltip-text: #f1f3f2;
+  --chart-annotation-deploy: #1d5fc2;
+  --chart-annotation-comment: #5f6966;
+  --chart-annotation-regression: #c01b30;
+  --chart-slo: #a07000;
+
+  --skeleton-from: #e9edeb;
+  --skeleton-to: #dde2e0;
+  --shadow: 0 4px 16px rgba(20, 28, 25, 0.14);
+  --backdrop: rgba(20, 28, 25, 0.35);
+}
